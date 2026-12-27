@@ -1,14 +1,32 @@
+<div align="center">
+
 # Standard Notes Custom Plugins
 
-Open-source custom plugins for [Standard Notes](https://standardnotes.com/) built with the documented external component API (`sn-extension-api`), hosted via GitHub Pages from [aargon007/standard-notes-plugins](https://github.com/aargon007/standard-notes-plugins).
+**Free, open-source rich-text editors and plugins for [Standard Notes](https://standardnotes.com/) — starting with a Lexical-powered Super Editor.**
+
+[![Build & Publish](https://img.shields.io/github/actions/workflow/status/aargon007/standard-notes-plugins/publish-plugins.yml?branch=main&label=build)](https://github.com/aargon007/standard-notes-plugins/actions/workflows/publish-plugins.yml)
+[![Super Editor Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Faargon007.github.io%2Fstandard-notes-plugins%2Fsuper-editor%2Fext.json&query=%24.version&label=super-editor&color=8b66ff)](https://aargon007.github.io/standard-notes-plugins/super-editor/ext.json)
+[![License: MIT](https://img.shields.io/github/license/aargon007/standard-notes-plugins?color=8b66ff)](LICENSE)
+[![Built with Lexical](https://img.shields.io/badge/editor-Lexical-blue)](https://lexical.dev/)
+[![Privacy: E2EE Safe](https://img.shields.io/badge/privacy-E2EE%20safe-brightgreen)](#notes-on-limitations)
+
+[Live Preview](https://aargon007.github.io/standard-notes-plugins/super-editor/) ·
+[Install](#install-in-standard-notes) ·
+[Features](#super-editor-lexical-powered-super-note-editor) ·
+[Development](#local-development) ·
+[License](#license)
+
+<br />
+
+[![Super Editor live preview](docs/super-editor-preview.png)](https://aargon007.github.io/standard-notes-plugins/super-editor/)
+
+</div>
+
+---
 
 ## Included Plugins
 
 ### `super-editor` (Lexical-powered Super Note editor)
-
-**[Live Preview →](https://aargon007.github.io/standard-notes-plugins/super-editor/)**
-
-[![Super Editor live preview](docs/super-editor-preview.png)](https://aargon007.github.io/standard-notes-plugins/super-editor/)
 
 A fast, lightweight block editor designed to bring rich Super Note workflows to Standard Notes:
 - **Rich Text & Blocks:** Headings (H1–H3), Paragraph, Quote, Horizontal Divider, Bold / Italic / Underline / Strikethrough / Inline Code, **Text & Highlight Colors**, **Alignment**, and **Indent / Outdent**
