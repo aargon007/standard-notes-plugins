@@ -27,6 +27,7 @@ import {
   Image as ImageIcon,
   Info,
   Lightbulb,
+  Link as LinkIcon,
   List,
   ListOrdered,
   Minus,
@@ -57,8 +58,10 @@ interface SlashItem {
 
 export function SlashCommandMenu({
   onOpenImageDialog,
+  onOpenLinkDialog,
 }: {
   onOpenImageDialog: () => void;
+  onOpenLinkDialog: () => void;
 }) {
   const [editor] = useLexicalComposerContext();
   const [query, setQuery] = useState<string | null>(null);
@@ -188,6 +191,14 @@ export function SlashCommandMenu({
         run: () => insertDivider(editor),
       },
       {
+        id: 'link',
+        label: 'Link',
+        description: 'Insert a hyperlink (Cmd/Ctrl+K)',
+        keywords: ['url', 'href', 'link', 'web'],
+        icon: <LinkIcon size={16} />,
+        run: () => onOpenLinkDialog(),
+      },
+      {
         id: 'image',
         label: 'Image',
         description: 'Upload (compressed) or URL',
@@ -212,7 +223,7 @@ export function SlashCommandMenu({
         run: () => insertDateText(editor, true),
       },
     ],
-    [editor, onOpenImageDialog],
+    [editor, onOpenImageDialog, onOpenLinkDialog],
   );
 
   const filtered = useMemo(() => {

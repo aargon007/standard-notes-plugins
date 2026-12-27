@@ -20,6 +20,7 @@ import { formatBytes } from './editor/imageCompression.ts';
 import { SUPER_MARKDOWN_TRANSFORMERS } from './editor/markdownTransformers.ts';
 import { isSafeLinkUrl } from './editor/sanitize.ts';
 import { CodeHighlightPlugin } from './editor/plugins/CodeHighlightPlugin.tsx';
+import { AutoLinkPlugin } from './editor/plugins/AutoLinkPlugin.tsx';
 import { CollapsiblePlugin } from './editor/plugins/CollapsiblePlugin.tsx';
 import { ImagePasteDropPlugin } from './editor/plugins/ImagePasteDropPlugin.tsx';
 import { StandardNotesSyncPlugin } from './editor/plugins/StandardNotesSyncPlugin.tsx';
@@ -27,6 +28,8 @@ import { DevHostBar } from './ui/DevHostBar.tsx';
 import { FindReplaceBar } from './ui/FindReplaceBar.tsx';
 import { FloatingToolbar } from './ui/FloatingToolbar.tsx';
 import { ImageDialog } from './ui/ImageDialog.tsx';
+import { LinkDialog, type LinkDialogTarget } from './ui/LinkDialog.tsx';
+import { LinkHoverPopover } from './ui/LinkHoverPopover.tsx';
 import { OutlineSidebar } from './ui/OutlineSidebar.tsx';
 import { SlashCommandMenu } from './ui/SlashCommandMenu.tsx';
 import { TableActionMenu } from './ui/TableActionMenu.tsx';
@@ -42,6 +45,8 @@ export function App() {
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [linkDialogTarget, setLinkDialogTarget] = useState<LinkDialogTarget | null>(null);
   const [status, setStatus] = useState<{ text: string; tone: 'info' | 'warning' | 'error' } | null>(
     null,
   );
@@ -77,6 +82,11 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const openLinkDialog = useCallback((target: LinkDialogTarget | null = null) => {
+    setLinkDialogTarget(target);
+    setLinkDialogOpen(true);
   }, []);
 
   const handleStatsChange = useCallback((next: { words: number; chars: number; bytes: number }) => {
@@ -115,6 +125,7 @@ export function App() {
             onToggleOutline={() => setOutlineOpen((v) => !v)}
             onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
             onOpenImageDialog={() => setImageDialogOpen(true)}
+            onOpenLinkDialog={openLinkDialog}
             onToggleFind={() => setFindOpen((v) => !v)}
             onStatus={setStatus}
           />
@@ -175,7 +186,11 @@ export function App() {
           <ListPlugin />
           <CheckListPlugin />
           <TabIndentationPlugin />
-          <LinkPlugin validateUrl={isSafeLinkUrl} />
+          <LinkPlugin
+            validateUrl={isSafeLinkUrl}
+            attributes={{ rel: 'noopener noreferrer', target: '_blank' }}
+          />
+          <AutoLinkPlugin />
           <HorizontalRulePlugin />
           <TablePlugin
             hasCellMerge={false}
@@ -187,8 +202,17 @@ export function App() {
           <CodeHighlightPlugin />
           <CollapsiblePlugin />
           <ImagePasteDropPlugin onStatus={setStatus} />
-          <SlashCommandMenu onOpenImageDialog={() => setImageDialogOpen(true)} />
-          <FloatingToolbar />
+          <SlashCommandMenu
+            onOpenImageDialog={() => setImageDialogOpen(true)}
+            onOpenLinkDialog={() => openLinkDialog(null)}
+          />
+          <FloatingToolbar onOpenLinkDialog={openLinkDialog} />
+          <LinkHoverPopover disabled={snapshot.locked} onEdit={openLinkDialog} />
+          <LinkDialog
+            open={linkDialogOpen}
+            target={linkDialogTarget}
+            onClose={() => setLinkDialogOpen(false)}
+          />
           <ImageDialog
             open={imageDialogOpen}
             onClose={() => setImageDialogOpen(false)}

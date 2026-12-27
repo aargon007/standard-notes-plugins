@@ -1,6 +1,6 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isCodeNode, CodeNode } from '@lexical/code';
-import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
+import { $isLinkNode } from '@lexical/link';
 import {
   INSERT_CHECK_LIST_COMMAND,
   INSERT_ORDERED_LIST_COMMAND,
@@ -92,7 +92,7 @@ import {
   importMarkdownIntoEditor,
 } from '../editor/exporters.ts';
 import { CODE_LANGUAGES } from '../editor/plugins/CodeHighlightPlugin.tsx';
-import { normalizePromptLinkUrl } from '../editor/sanitize.ts';
+import type { LinkDialogTarget } from './LinkDialog.tsx';
 
 type BlockType = 'paragraph' | 'h1' | 'h2' | 'h3' | 'quote' | 'code' | 'bullet' | 'number' | 'check';
 
@@ -126,6 +126,7 @@ export function Toolbar({
   onToggleOutline,
   onToggleTheme,
   onOpenImageDialog,
+  onOpenLinkDialog,
   onToggleFind,
   onStatus,
 }: {
@@ -135,6 +136,7 @@ export function Toolbar({
   onToggleOutline: () => void;
   onToggleTheme: () => void;
   onOpenImageDialog: () => void;
+  onOpenLinkDialog: (target: LinkDialogTarget | null) => void;
   onToggleFind: () => void;
   onStatus: (msg: { text: string; tone: 'info' | 'warning' | 'error' } | null) => void;
 }) {
@@ -264,21 +266,47 @@ export function Toolbar({
     setOpenMenu(key);
   };
 
-  const handleToggleLink = () => {
-    if (isLink) {
-      editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
-      return;
-    }
-    const url = window.prompt('Enter link URL (https://...)');
-    if (!url) return;
-    const normalized = normalizePromptLinkUrl(url);
-    if (!normalized) {
-      onStatus({ text: 'Only https://, http://, mailto:, and # links are allowed.', tone: 'warning' });
-      window.setTimeout(() => onStatus(null), 3000);
-      return;
-    }
-    editor.dispatchCommand(TOGGLE_LINK_COMMAND, normalized);
-  };
+  const handleToggleLink = useCallback(() => {
+    if (disabled) return;
+    let target: LinkDialogTarget | null = null;
+    editor.getEditorState().read(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return;
+      const anchorNode = selection.anchor.getNode();
+      const parent = anchorNode.getParent();
+      const existing = $isLinkNode(anchorNode)
+        ? anchorNode
+        : $isLinkNode(parent)
+          ? parent
+          : null;
+      if (existing) {
+        target = {
+          nodeKey: existing.getKey(),
+          initialUrl: existing.getURL(),
+          initialText: existing.getTextContent(),
+        };
+      } else {
+        target = {
+          nodeKey: null,
+          initialUrl: '',
+          initialText: selection.isCollapsed() ? '' : selection.getTextContent(),
+        };
+      }
+    });
+    onOpenLinkDialog(target);
+  }, [disabled, editor, onOpenLinkDialog]);
+
+  // Cmd/Ctrl+K shortcut opens Link dialog (just like Notion)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        handleToggleLink();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleToggleLink]);
 
   const applyTextStyle = (styles: Record<string, string>) => {
     editor.update(() => {
@@ -533,7 +561,7 @@ export function Toolbar({
           className={`se-tb-btn ${isLink ? 'active' : ''}`}
           disabled={disabled}
           onClick={handleToggleLink}
-          title="Insert / Remove Link"
+          title="Insert / Edit Link (Cmd/Ctrl+K)"
         >
           <LinkIcon size={15} />
         </button>

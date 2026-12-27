@@ -1,11 +1,15 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
+import { $isLinkNode } from '@lexical/link';
 import { $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND } from 'lexical';
 import { Bold, Code, Italic, Link as LinkIcon, Strikethrough, Underline } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { normalizePromptLinkUrl } from '../editor/sanitize.ts';
+import type { LinkDialogTarget } from './LinkDialog.tsx';
 
-export function FloatingToolbar() {
+export function FloatingToolbar({
+  onOpenLinkDialog,
+}: {
+  onOpenLinkDialog: (target: LinkDialogTarget | null) => void;
+}) {
   const [editor] = useLexicalComposerContext();
   const [visible, setVisible] = useState(false);
   const [coords, setCoords] = useState({ top: 0, left: 0 });
@@ -71,15 +75,28 @@ export function FloatingToolbar() {
   if (!visible) return null;
 
   const toggleLink = () => {
-    if (formats.link) {
-      editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
-      return;
-    }
-    const url = window.prompt('Enter URL');
-    if (!url) return;
-    const normalized = normalizePromptLinkUrl(url);
-    if (!normalized) return;
-    editor.dispatchCommand(TOGGLE_LINK_COMMAND, normalized);
+    let target: LinkDialogTarget | null = null;
+    editor.getEditorState().read(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return;
+      const anchor = selection.anchor.getNode();
+      const parent = anchor.getParent();
+      const existing = $isLinkNode(anchor) ? anchor : $isLinkNode(parent) ? parent : null;
+      if (existing) {
+        target = {
+          nodeKey: existing.getKey(),
+          initialUrl: existing.getURL(),
+          initialText: existing.getTextContent(),
+        };
+      } else {
+        target = {
+          nodeKey: null,
+          initialUrl: '',
+          initialText: selection.getTextContent(),
+        };
+      }
+    });
+    onOpenLinkDialog(target);
   };
 
   return (

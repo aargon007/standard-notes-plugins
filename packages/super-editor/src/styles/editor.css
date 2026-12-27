@@ -1231,6 +1231,93 @@ body,
   color: var(--sn-stylekit-info-color);
 }
 
+/* Link Hover Popover & Link Modal helpers */
+.se-link-popover {
+  position: fixed;
+  z-index: 82;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--sn-stylekit-contrast-border-color);
+  background: var(--sn-stylekit-contrast-background-color);
+  box-shadow: var(--se-menu-shadow);
+  font-size: 12px;
+}
+
+.se-link-popover-url {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sn-stylekit-info-color);
+  text-decoration: none;
+  padding: 2px 5px;
+  border-radius: 5px;
+  max-width: 220px;
+}
+
+.se-link-popover-url span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.se-link-popover-url:hover {
+  background: var(--sn-stylekit-info-backdrop-color);
+}
+
+.se-link-popover button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sn-stylekit-contrast-foreground-color);
+  cursor: pointer;
+}
+
+.se-link-popover button:hover {
+  background: var(--sn-stylekit-secondary-contrast-background-color);
+  color: var(--sn-stylekit-foreground-color);
+}
+
+.se-modal-sm {
+  max-width: 400px;
+}
+
+.se-modal-footer-split {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.se-modal-footer-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.se-btn-danger-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sn-stylekit-danger-color);
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.se-btn-danger-ghost:hover {
+  background: var(--sn-stylekit-danger-backdrop-color);
+}
+
 /* Modal */
 .se-modal-backdrop {
   position: fixed;
@@ -1481,6 +1568,7 @@ body,
   .se-footer,
   .se-banner,
   .se-floating-bar,
+  .se-link-popover,
   .se-slash-menu,
   .se-image-controls,
   .se-table-edge-btn,

@@ -11,7 +11,8 @@ Open-source custom plugins for [Standard Notes](https://standardnotes.com/) buil
 [![Super Editor live preview](docs/super-editor-preview.png)](https://aargon007.github.io/standard-notes-plugins/super-editor/)
 
 A fast, lightweight block editor designed to bring rich Super Note workflows to Standard Notes:
-- **Rich Text & Blocks:** Headings (H1–H3), Paragraph, Quote, Horizontal Divider, Bold / Italic / Underline / Strikethrough / Inline Code / Links, **Text & Highlight Colors**, **Alignment**, and **Indent / Outdent**
+- **Rich Text & Blocks:** Headings (H1–H3), Paragraph, Quote, Horizontal Divider, Bold / Italic / Underline / Strikethrough / Inline Code, **Text & Highlight Colors**, **Alignment**, and **Indent / Outdent**
+- **Notion-Style Links:** Custom link dialog (`Cmd/Ctrl+K` or `/link`) with display text, auto-linking for pasted/typed URLs & emails, and hover popover to **Open**, **Copy**, **Edit**, or **Unlink** (works reliably inside Standard Notes Desktop, Web, and Mobile with zero `window.prompt()`)
 - **Outline Sidebar:** Live collapsible Table of Contents generated from H1–H3 headings with click-to-jump highlight
 - **Lists & Checklists:** Bullet, Numbered, and interactive nested Checklists
 - **Slash Commands (`/`):** Keyboard-navigable menu for inserting any block quickly

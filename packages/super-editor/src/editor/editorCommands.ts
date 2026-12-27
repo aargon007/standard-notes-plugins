@@ -6,6 +6,7 @@ import {
 } from '@lexical/code';
 import {
   $createLinkNode,
+  AutoLinkNode,
   LinkNode,
 } from '@lexical/link';
 import {
@@ -70,6 +71,7 @@ export const EDITOR_NODES = [
   CodeNode,
   CodeHighlightNode,
   LinkNode,
+  AutoLinkNode,
   TableNode,
   TableRowNode,
   TableCellNode,
