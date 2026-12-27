@@ -5,7 +5,12 @@ Open-source custom plugins for [Standard Notes](https://standardnotes.com/) buil
 ## Included Plugins
 
 ### `super-editor` (Lexical-powered Super Note editor)
-A fast, lightweight, theme-aware block editor designed to bring rich Super Note workflows to Standard Notes:
+
+**[Live Preview →](https://aargon007.github.io/standard-notes-plugins/super-editor/)**
+
+[![Super Editor live preview](docs/super-editor-preview.png)](https://aargon007.github.io/standard-notes-plugins/super-editor/)
+
+A fast, lightweight block editor designed to bring rich Super Note workflows to Standard Notes:
 - **Rich Text & Blocks:** Headings (H1–H3), Paragraph, Quote, Horizontal Divider, Bold / Italic / Underline / Strikethrough / Inline Code / Links
 - **Lists & Checklists:** Bullet, Numbered, and interactive nested Checklists
 - **Slash Commands (`/`):** Keyboard-navigable menu for inserting any block quickly
@@ -52,7 +57,7 @@ SN_PLUGIN_BASE_URL="https://aargon007.github.io/standard-notes-plugins" pnpm pac
 ```
 
 Outputs are written to `release/`:
-- `release/super-editor/index.html` (and assets)
+- `release/super-editor/index.html` (single self-contained bundle)
 - `release/super-editor/dist.zip` (offline cache bundle for Standard Notes Desktop)
 - `release/super-editor/ext.json`
 - `release/entries/dev.custom.super-editor.json`
