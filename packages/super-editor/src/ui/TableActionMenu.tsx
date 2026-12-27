@@ -89,7 +89,8 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
       }
 
       const tableNode = $getTableNodeFromLexicalNodeOrThrow(cellNode);
-      const tableEl = editor.getElementByKey(tableNode.getKey());
+      const rawTableEl = editor.getElementByKey(tableNode.getKey());
+      const tableEl = rawTableEl?.querySelector('table') ?? rawTableEl;
       const cellEl = editor.getElementByKey(cellNode.getKey());
       if (!tableEl || !cellEl) {
         setActive(null);

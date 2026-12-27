@@ -116,7 +116,7 @@ const HIGHLIGHT_COLORS = [
   { label: 'Red', value: 'rgba(248, 113, 113, 0.24)' },
 ];
 
-type MenuKey = 'block' | 'color' | 'align' | 'insert' | 'more' | null;
+type MenuKey = 'block' | 'color' | 'align' | 'insert' | 'lang' | 'more' | null;
 
 export function Toolbar({
   disabled,
@@ -726,25 +726,39 @@ export function Toolbar({
           )}
         </div>
 
-        {/* Context: code block language & copy (clean single-caret wrapper) */}
+        {/* Context: code block language & copy (custom menu, single caret everywhere) */}
         {blockType === 'code' && (
           <>
             <span className="se-tb-sep" />
-            <div className="se-lang-wrap">
-              <select
-                className="se-tb-lang-select"
-                value={codeLanguage}
+            <div className="se-dropdown-wrap">
+              <button
+                type="button"
+                className="se-tb-btn se-tb-select"
                 disabled={disabled}
-                onChange={(e) => handleCodeLanguageChange(e.target.value)}
+                onClick={(e) => toggleMenu(e.currentTarget, 'lang')}
                 aria-label="Code language"
               >
-                {CODE_LANGUAGES.map((lang) => (
-                  <option key={lang} value={lang}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={12} className="se-lang-chevron" />
+                <span>{codeLanguage}</span>
+                <ChevronDown size={12} />
+              </button>
+              {openMenu === 'lang' && (
+                <div className="se-menu se-menu-lang" style={menuPos}>
+                  {CODE_LANGUAGES.map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      className={codeLanguage === lang ? 'se-menu-active' : ''}
+                      onClick={() => {
+                        handleCodeLanguageChange(lang);
+                        setOpenMenu(null);
+                      }}
+                    >
+                      <span>{lang}</span>
+                      {codeLanguage === lang && <Check size={14} />}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <button
               type="button"
