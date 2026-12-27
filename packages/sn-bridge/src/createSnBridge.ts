@@ -49,27 +49,65 @@ export function createSnBridge(): SnBridge {
   };
 
   const readFromHost = (noteText?: string, noteMeta?: Record<string, unknown>): SnBridgeSnapshot => {
-    const metaObj = noteMeta ?? api.meta ?? {};
+    let safeMeta: Record<string, unknown> = noteMeta ?? {};
+    if (!noteMeta) {
+      try {
+        safeMeta = api.meta ?? {};
+      } catch {
+        safeMeta = {};
+      }
+    }
+
+    let safeLocked = false;
+    try {
+      safeLocked = Boolean(api.locked);
+    } catch {
+      safeLocked = false;
+    }
+
+    let safeText = typeof noteText === 'string' ? noteText : '';
+    if (typeof noteText !== 'string') {
+      try {
+        safeText = typeof api.text === 'string' ? api.text : '';
+      } catch {
+        safeText = '';
+      }
+    }
+
+    let safePreview = '';
+    try {
+      safePreview = typeof api.preview === 'string' ? api.preview : '';
+    } catch {
+      safePreview = '';
+    }
+
+    let safeExtMeta: Record<string, unknown> = {};
+    try {
+      safeExtMeta = api.extensionMeta ?? {};
+    } catch {
+      safeExtMeta = {};
+    }
+
     const noteId =
-      typeof metaObj.uuid === 'string'
-        ? metaObj.uuid
-        : typeof (metaObj as { item?: { uuid?: string } }).item?.uuid === 'string'
-          ? (metaObj as { item: { uuid: string } }).item.uuid
+      typeof safeMeta.uuid === 'string'
+        ? safeMeta.uuid
+        : typeof (safeMeta as { item?: { uuid?: string } }).item?.uuid === 'string'
+          ? (safeMeta as { item: { uuid: string } }).item.uuid
           : snapshot.noteId;
     const spellcheck =
-      typeof (metaObj as { spellcheck?: boolean }).spellcheck === 'boolean'
-        ? (metaObj as { spellcheck: boolean }).spellcheck
+      typeof (safeMeta as { spellcheck?: boolean }).spellcheck === 'boolean'
+        ? (safeMeta as { spellcheck: boolean }).spellcheck
         : true;
 
     return {
-      text: typeof noteText === 'string' ? noteText : typeof api.text === 'string' ? api.text : '',
-      preview: typeof api.preview === 'string' ? api.preview : '',
-      locked: Boolean(api.locked),
+      text: safeText,
+      preview: safePreview,
+      locked: safeLocked,
       spellcheck,
       isMobile: Boolean(api.isRunningInMobileApplication),
       noteId,
       isEmbedded: true,
-      extensionMeta: api.extensionMeta ?? {},
+      extensionMeta: safeExtMeta,
     };
   };
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -59,6 +60,10 @@ cpSync(distDir, pluginOutDir, { recursive: true });
 const zipPath = join(pluginOutDir, 'dist.zip');
 execFileSync('zip', ['-r', '-q', zipPath, '.'], { cwd: distDir, stdio: 'inherit' });
 
+// Compute SHA-256 hash of zip for Standard Notes plugin manifest compatibility
+const zipBuffer = readFileSync(zipPath);
+const binaryHash = createHash('sha256').update(zipBuffer).digest('hex');
+
 // Generate Standard Notes external component descriptor (ext.json)
 const extJson = {
   identifier: manifest.identifier,
@@ -66,11 +71,16 @@ const extJson = {
   description: manifest.description,
   content_type: manifest.content_type || 'SN|Component',
   area: manifest.area || 'editor-editor',
+  main: manifest.main || 'index.html',
+  file_type: manifest.file_type || 'json',
+  spellcheckControl: manifest.spellcheckControl ?? true,
+  showInGallery: manifest.showInGallery ?? true,
   version,
   marketing_url: manifest.marketing_url || undefined,
   url: `${pluginBaseUrl}/index.html`,
   download_url: `${pluginBaseUrl}/dist.zip`,
   latest_url: `${pluginBaseUrl}/ext.json`,
+  binaryHash,
   flags: manifest.flags || [],
   dock_icon: manifest.dock_icon || undefined,
   layerable: false,

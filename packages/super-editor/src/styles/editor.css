@@ -192,13 +192,17 @@ body,
 }
 
 .se-tb-lang-select {
-  height: 28px;
+  height: 30px;
+  line-height: 1;
+  margin: 0;
+  vertical-align: middle;
   border: 1px solid var(--sn-stylekit-border-color);
   border-radius: 6px;
   padding: 0 6px;
   background: var(--sn-stylekit-background-color);
   color: var(--sn-stylekit-foreground-color);
   font-size: 12px;
+  flex-shrink: 0;
 }
 
 .se-dropdown-wrap {
