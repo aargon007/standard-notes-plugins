@@ -111,18 +111,33 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
       const firstRow = rows[0];
       const colCount = firstRow ? firstRow.getChildren().filter($isTableCellNode).length : 0;
 
-      setActive({
+      const nextActive: ActiveTableRect = {
         tableKey: tableNode.getKey(),
         cellKey: cellNode.getKey(),
-        tableTop: tableRect.top,
-        tableLeft: tableRect.left,
-        tableWidth: tableRect.width,
-        tableHeight: tableRect.height,
-        cellTop: cellRect.top,
-        cellRight: cellRect.right,
+        tableTop: Math.round(tableRect.top),
+        tableLeft: Math.round(tableRect.left),
+        tableWidth: Math.round(tableRect.width),
+        tableHeight: Math.round(tableRect.height),
+        cellTop: Math.round(cellRect.top),
+        cellRight: Math.round(cellRect.right),
         rowCount: rows.length,
         colCount,
-      });
+      };
+      setActive((prev) =>
+        prev &&
+        prev.tableKey === nextActive.tableKey &&
+        prev.cellKey === nextActive.cellKey &&
+        prev.tableTop === nextActive.tableTop &&
+        prev.tableLeft === nextActive.tableLeft &&
+        prev.tableWidth === nextActive.tableWidth &&
+        prev.tableHeight === nextActive.tableHeight &&
+        prev.cellTop === nextActive.cellTop &&
+        prev.cellRight === nextActive.cellRight &&
+        prev.rowCount === nextActive.rowCount &&
+        prev.colCount === nextActive.colCount
+          ? prev
+          : nextActive,
+      );
     });
   }, [disabled, editor]);
 
@@ -289,12 +304,18 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
       const hit = findDividerHit(e.clientX, e.clientY);
       if (hit) {
         rootEl.style.cursor = 'col-resize';
-        setResizeHandle({
-          x: hit.edgeX,
-          top: hit.tableRect.top,
-          height: hit.tableRect.height,
-          dragging: false,
-        });
+        const nextX = Math.round(hit.edgeX);
+        const nextTop = Math.round(hit.tableRect.top);
+        const nextHeight = Math.round(hit.tableRect.height);
+        setResizeHandle((prev) =>
+          prev &&
+          !prev.dragging &&
+          prev.x === nextX &&
+          prev.top === nextTop &&
+          prev.height === nextHeight
+            ? prev
+            : { x: nextX, top: nextTop, height: nextHeight, dragging: false },
+        );
       } else {
         if (rootEl.style.cursor === 'col-resize') {
           rootEl.style.cursor = '';

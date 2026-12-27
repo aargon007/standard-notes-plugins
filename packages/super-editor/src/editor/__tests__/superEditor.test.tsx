@@ -1,6 +1,9 @@
 import { registerCodeHighlighting } from '@lexical/code-prism';
 import { createEditor } from 'lexical';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
+import { App } from '../../App.tsx';
 import { $buildStarterNote, EDITOR_NODES } from '../editorCommands.ts';
 import {
   estimateDataUrlBytes,
@@ -167,4 +170,74 @@ describe('URL sanitization', () => {
     expect(sanitizeImageSrc('data:text/html;base64,PHNjcmlwdD4=')).toBeNull();
     expect(sanitizeImageSrc('javascript:alert(1)')).toBeNull();
   });
+});
+
+describe('Full App regression (no hang on Starter, Empty, Table, or Insert Link)', () => {
+  it('mounts Starter, switches to Empty, inserts a Table, and inserts a Link without looping', async () => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    if (!window.matchMedia) {
+      Object.defineProperty(window, 'matchMedia', {
+        value: () => ({
+          matches: true,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+      });
+    }
+    if (!Range.prototype.getBoundingClientRect) {
+      Range.prototype.getBoundingClientRect = () => new DOMRect();
+    }
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    const findBtn = (text: string) =>
+      Array.from(container.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes(text),
+      )!;
+
+    await act(async () => {
+      root.render(<App />);
+    });
+    expect(container.textContent).toContain('Welcome to Super Editor');
+
+    await act(async () => {
+      findBtn('Empty').click();
+    });
+    expect(container.textContent).toContain('0 words');
+
+    await act(async () => {
+      (container.querySelector('button[title="Insert block"]') as HTMLButtonElement).click();
+    });
+    await act(async () => {
+      (container.querySelector('button[aria-label="Insert 3 by 3 table"]') as HTMLButtonElement).click();
+    });
+    expect(container.querySelectorAll('table').length).toBe(1);
+
+    await act(async () => {
+      (container.querySelector('button[title*="Insert / Edit Link"]') as HTMLButtonElement).click();
+    });
+    const urlInput = container.querySelector('input[placeholder="https://example.com"]') as HTMLInputElement;
+    const textInput = container.querySelector('input[placeholder="Link label"]') as HTMLInputElement;
+    const setVal = (el: HTMLInputElement, v: string) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setter.call(el, v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    await act(async () => {
+      setVal(urlInput, 'https://example.com');
+      setVal(textInput, 'Example');
+    });
+    await act(async () => {
+      (container.querySelector('form button[type="submit"]') as HTMLButtonElement).click();
+    });
+
+    expect(container.querySelector('a[href="https://example.com"]')?.textContent).toBe('Example');
+
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  }, 5000);
 });

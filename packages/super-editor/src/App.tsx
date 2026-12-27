@@ -35,6 +35,8 @@ import { SlashCommandMenu } from './ui/SlashCommandMenu.tsx';
 import { TableActionMenu } from './ui/TableActionMenu.tsx';
 import { Toolbar } from './ui/Toolbar.tsx';
 
+const LINK_ATTRIBUTES = { rel: 'noopener noreferrer', target: '_blank' } as const;
+
 export function App() {
   const bridge = useMemo(() => createSnBridge(), []);
   const [snapshot, setSnapshot] = useState<SnBridgeSnapshot>(() => bridge.getSnapshot());
@@ -89,8 +91,21 @@ export function App() {
     setLinkDialogOpen(true);
   }, []);
 
+  const openNewLinkDialog = useCallback(() => {
+    setLinkDialogTarget(null);
+    setLinkDialogOpen(true);
+  }, []);
+
+  const openImageDialog = useCallback(() => {
+    setImageDialogOpen(true);
+  }, []);
+
   const handleStatsChange = useCallback((next: { words: number; chars: number; bytes: number }) => {
-    setStats(next);
+    setStats((prev) =>
+      prev.words === next.words && prev.chars === next.chars && prev.bytes === next.bytes
+        ? prev
+        : next,
+    );
   }, []);
 
   const initialConfig = useMemo(
@@ -186,10 +201,7 @@ export function App() {
           <ListPlugin />
           <CheckListPlugin />
           <TabIndentationPlugin />
-          <LinkPlugin
-            validateUrl={isSafeLinkUrl}
-            attributes={{ rel: 'noopener noreferrer', target: '_blank' }}
-          />
+          <LinkPlugin validateUrl={isSafeLinkUrl} attributes={LINK_ATTRIBUTES} />
           <AutoLinkPlugin />
           <HorizontalRulePlugin />
           <TablePlugin
@@ -203,8 +215,8 @@ export function App() {
           <CollapsiblePlugin />
           <ImagePasteDropPlugin onStatus={setStatus} />
           <SlashCommandMenu
-            onOpenImageDialog={() => setImageDialogOpen(true)}
-            onOpenLinkDialog={() => openLinkDialog(null)}
+            onOpenImageDialog={openImageDialog}
+            onOpenLinkDialog={openNewLinkDialog}
           />
           <FloatingToolbar onOpenLinkDialog={openLinkDialog} />
           <LinkHoverPopover disabled={snapshot.locked} onEdit={openLinkDialog} />

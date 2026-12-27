@@ -109,8 +109,9 @@ export function StandardNotesSyncPlugin({
 
       const json = editorState.toJSON() as unknown as Record<string, unknown>;
       const serialized = serializeToEnvelope(json);
-      const preview = extractPreviewFromLexicalJson(json, 160);
+      if (serialized === lastSerializedRef.current) return;
 
+      const preview = extractPreviewFromLexicalJson(json, 160);
       lastSerializedRef.current = serialized;
       bridge.setText(serialized, preview);
 
