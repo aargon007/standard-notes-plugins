@@ -66,6 +66,7 @@ export const editorTheme: EditorThemeClasses = {
     variable: 'se-tok-variable',
   },
   table: 'se-table',
+  tableScrollableWrapper: 'se-table-scroll',
   tableAddColumns: 'se-table-add-columns',
   tableAddRows: 'se-table-add-rows',
   tableCell: 'se-table-cell',

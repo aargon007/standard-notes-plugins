@@ -227,9 +227,28 @@ function insertTopLevelOrAfter(node: LexicalNode) {
   const selection = $getSelection();
   if ($isRangeSelection(selection)) {
     const anchor = selection.anchor.getNode();
+    if (anchor.getType() === 'root') {
+      const root = $getRoot();
+      const firstChild = root.getFirstChild();
+      if (
+        root.getChildrenSize() === 1 &&
+        firstChild &&
+        firstChild.getType() === 'paragraph' &&
+        firstChild.getTextContent().trim() === ''
+      ) {
+        firstChild.replace(node);
+        return;
+      }
+      root.append(node);
+      return;
+    }
     let topLevel: LexicalNode = anchor;
     while (topLevel.getParent() && !$isRootOrShadowRoot(topLevel.getParent())) {
       topLevel = topLevel.getParentOrThrow();
+    }
+    if (topLevel.getType() === 'root') {
+      $getRoot().append(node);
+      return;
     }
     if (topLevel.getType() === 'paragraph' && topLevel.getTextContent().trim() === '') {
       topLevel.replace(node);

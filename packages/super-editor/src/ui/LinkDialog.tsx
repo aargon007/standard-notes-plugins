@@ -1,8 +1,9 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
+import { $createLinkNode, $isAutoLinkNode, $isLinkNode } from '@lexical/link';
 import {
   $createTextNode,
   $getNodeByKey,
+  $getRoot,
   $getSelection,
   $isRangeSelection,
   type NodeKey,
@@ -53,44 +54,46 @@ export function LinkDialog({
     const displayText = text.trim();
 
     editor.update(() => {
+      // Editing an existing link node in place
       if (target?.nodeKey) {
         const node = $getNodeByKey(target.nodeKey);
-        if ($isLinkNode(node)) {
-          node.setURL(safeUrl);
-          node.setTarget('_blank');
-          node.setRel('noopener noreferrer');
-          if (displayText && displayText !== node.getTextContent()) {
-            node.clear();
-            node.append($createTextNode(displayText));
-          }
-          node.selectEnd();
+        if (node && ($isLinkNode(node) || $isAutoLinkNode(node))) {
+          const replacement = $createLinkNode(safeUrl, {
+            target: '_blank',
+            rel: 'noopener noreferrer',
+          });
+          const label = displayText || node.getTextContent() || safeUrl;
+          replacement.append($createTextNode(label));
+          node.replace(replacement);
+          replacement.selectEnd();
           return;
         }
       }
 
+      // Direct LinkNode creation (avoids re-entrant dispatchCommand inside editor.update)
       const selection = $getSelection();
-      if ($isRangeSelection(selection)) {
-        if (!selection.isCollapsed()) {
-          if (displayText && displayText !== selection.getTextContent()) {
-            selection.insertText(displayText);
-          }
-          editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-            url: safeUrl,
-            target: '_blank',
-            rel: 'noopener noreferrer',
-          });
-          return;
-        }
+      const label =
+        displayText ||
+        ($isRangeSelection(selection) && !selection.isCollapsed()
+          ? selection.getTextContent()
+          : '') ||
+        safeUrl;
 
-        const label = displayText || safeUrl;
-        const textNode = $createTextNode(label);
-        selection.insertNodes([textNode]);
-        textNode.select(0, label.length);
-        editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-          url: safeUrl,
-          target: '_blank',
-          rel: 'noopener noreferrer',
-        });
+      const linkNode = $createLinkNode(safeUrl, {
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      });
+      linkNode.append($createTextNode(label));
+
+      if ($isRangeSelection(selection)) {
+        selection.insertNodes([linkNode]);
+        linkNode.selectEnd();
+      } else {
+        const last = $getRoot().getLastChild();
+        if (last && 'append' in last && typeof last.append === 'function') {
+          last.append(linkNode);
+          linkNode.selectEnd();
+        }
       }
     });
 
@@ -101,16 +104,13 @@ export function LinkDialog({
     if (target?.nodeKey) {
       editor.update(() => {
         const node = $getNodeByKey(target.nodeKey!);
-        if ($isLinkNode(node)) {
-          const children = node.getChildren();
-          for (const child of children) {
+        if (node && ($isLinkNode(node) || $isAutoLinkNode(node))) {
+          for (const child of node.getChildren()) {
             node.insertBefore(child);
           }
           node.remove();
         }
       });
-    } else {
-      editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
     }
     onClose();
   };
