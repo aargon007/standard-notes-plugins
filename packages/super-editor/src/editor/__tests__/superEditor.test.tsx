@@ -5,7 +5,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { App } from '../../App.tsx';
-import { $buildStarterNote, EDITOR_NODES } from '../editorCommands.ts';
+import { $buildStarterNote, EDITOR_NODES, insertCallout, insertCollapsible } from '../editorCommands.ts';
 import { exportNoteAsHtml, exportNoteAsMarkdown } from '../exporters.ts';
 import { $createLinkBookmarkNode, $createLinkMentionNode } from '../nodes/LinkCardNodes.tsx';
 import {
@@ -381,5 +381,35 @@ describe('Full App regression (no hang on Starter, Empty, Table, or Insert Link)
     expect(html).toContain('SN Plugins');
 
     unregister();
+  });
+
+  it('always creates a trailing paragraph after Collapsible Toggle and Callout', async () => {
+    const editor = createEditor({
+      namespace: 'TrailingParagraphTest',
+      nodes: EDITOR_NODES,
+      onError: (err) => {
+        throw err;
+      },
+    });
+
+    insertCollapsible(editor);
+    await new Promise<void>((r) => queueMicrotask(() => r()));
+    editor.getEditorState().read(() => {
+      const children = $getRoot().getChildren();
+      expect(children.map((n) => n.getType())).toEqual(['collapsible-container', 'paragraph']);
+    });
+
+    editor.update(
+      () => {
+        $getRoot().clear();
+      },
+      { discrete: true },
+    );
+    insertCallout(editor, 'info');
+    await new Promise<void>((r) => queueMicrotask(() => r()));
+    editor.getEditorState().read(() => {
+      const children = $getRoot().getChildren();
+      expect(children.map((n) => n.getType())).toEqual(['callout', 'paragraph']);
+    });
   });
 });

@@ -151,6 +151,9 @@ export function insertCallout(editor: LexicalEditor, variant: CalloutVariant = '
     const paragraph = $createParagraphNode();
     callout.append(paragraph);
     insertTopLevelOrAfter(callout);
+    if (!callout.getNextSibling()) {
+      callout.insertAfter($createParagraphNode());
+    }
     paragraph.selectStart();
   });
 }
@@ -165,6 +168,9 @@ export function insertCollapsible(editor: LexicalEditor) {
     content.append(body);
     container.append(title, content);
     insertTopLevelOrAfter(container);
+    if (!container.getNextSibling()) {
+      container.insertAfter($createParagraphNode());
+    }
     title.selectEnd();
   });
 }
