@@ -15,6 +15,7 @@ import {
 } from '@lexical/table';
 import {
   $createParagraphNode,
+  $getNearestNodeFromDOMNode,
   $getNodeByKey,
   $getSelection,
   $isRangeSelection,
@@ -59,11 +60,21 @@ interface ActiveTableRect {
   colCount: number;
 }
 
+interface ResizeHandleState {
+  x: number;
+  top: number;
+  height: number;
+  dragging: boolean;
+}
+
+const MIN_COL_WIDTH = 64;
+
 export function TableActionMenu({ disabled }: { disabled: boolean }) {
   const [editor] = useLexicalComposerContext();
   const [active, setActive] = useState<ActiveTableRect | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [resizeHandle, setResizeHandle] = useState<ResizeHandleState | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const measureActive = useCallback(() => {
@@ -183,7 +194,208 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
     );
   }, [disabled, editor]);
 
-  // Tables stay at a fixed 100% width matching the editor column (no freeform drag resizing).
+  // Notion-style column width resizing:
+  // - Hovering near any interior column border highlights a full-height purple divider
+  // - Dragging adjusts adjacent columns proportionally (outer table width stays fixed at 100%)
+  // - Double-clicking a divider resets all columns to equal width
+  useEffect(() => {
+    if (disabled) return;
+    const rootEl = editor.getRootElement();
+    if (!rootEl) return;
+
+    let drag: {
+      tableKey: NodeKey;
+      tableEl: HTMLTableElement;
+      tableRect: DOMRect;
+      colIndex: number;
+      startX: number;
+      startWidths: number[];
+      currentWidths: number[];
+    } | null = null;
+
+    const findDividerHit = (clientX: number, clientY: number) => {
+      const target = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
+      const cellEl = target?.closest('td, th') as HTMLTableCellElement | null;
+      if (!cellEl || !rootEl.contains(cellEl)) return null;
+      const tableEl = cellEl.closest('table') as HTMLTableElement | null;
+      if (!tableEl) return null;
+
+      const row = tableEl.rows[0];
+      if (!row || row.cells.length < 2) return null;
+
+      const tableRect = tableEl.getBoundingClientRect();
+      if (clientY < tableRect.top - 4 || clientY > tableRect.bottom + 4) return null;
+
+      // Check every interior column divider (between col i and col i+1)
+      for (let i = 0; i < row.cells.length - 1; i += 1) {
+        const edgeX = row.cells[i].getBoundingClientRect().right;
+        if (Math.abs(clientX - edgeX) <= 8) {
+          return { tableEl, tableRect, colIndex: i, edgeX };
+        }
+      }
+      return null;
+    };
+
+    const readColWidths = (tableEl: HTMLTableElement): number[] => {
+      const row = tableEl.rows[0];
+      if (!row) return [];
+      return Array.from(row.cells).map((cell) =>
+        Math.max(MIN_COL_WIDTH, Math.round(cell.getBoundingClientRect().width)),
+      );
+    };
+
+    const applyPreviewWidths = (tableEl: HTMLTableElement, widths: number[]) => {
+      let colGroup = tableEl.querySelector('colgroup');
+      if (!colGroup) {
+        colGroup = document.createElement('colgroup');
+        for (let i = 0; i < widths.length; i += 1) {
+          colGroup.appendChild(document.createElement('col'));
+        }
+        tableEl.insertBefore(colGroup, tableEl.firstChild);
+      }
+      const cols = colGroup.querySelectorAll('col');
+      for (let i = 0; i < widths.length; i += 1) {
+        if (cols[i]) {
+          cols[i].style.width = `${widths[i]}px`;
+        }
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (drag) {
+        const rawDelta = e.clientX - drag.startX;
+        const leftStart = drag.startWidths[drag.colIndex];
+        const rightStart = drag.startWidths[drag.colIndex + 1];
+        const minDelta = MIN_COL_WIDTH - leftStart;
+        const maxDelta = rightStart - MIN_COL_WIDTH;
+        const clamped = Math.max(minDelta, Math.min(maxDelta, rawDelta));
+
+        const nextWidths = [...drag.startWidths];
+        nextWidths[drag.colIndex] = Math.round(leftStart + clamped);
+        nextWidths[drag.colIndex + 1] = Math.round(rightStart - clamped);
+        drag.currentWidths = nextWidths;
+
+        applyPreviewWidths(drag.tableEl, nextWidths);
+        const edgeX = drag.tableRect.left + nextWidths.slice(0, drag.colIndex + 1).reduce((a, b) => a + b, 0);
+        setResizeHandle({
+          x: edgeX,
+          top: drag.tableRect.top,
+          height: drag.tableRect.height,
+          dragging: true,
+        });
+        return;
+      }
+
+      const hit = findDividerHit(e.clientX, e.clientY);
+      if (hit) {
+        rootEl.style.cursor = 'col-resize';
+        setResizeHandle({
+          x: hit.edgeX,
+          top: hit.tableRect.top,
+          height: hit.tableRect.height,
+          dragging: false,
+        });
+      } else {
+        if (rootEl.style.cursor === 'col-resize') {
+          rootEl.style.cursor = '';
+        }
+        setResizeHandle((prev) => (prev ? null : prev));
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const hit = findDividerHit(e.clientX, e.clientY);
+      if (!hit) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      let tableKey: NodeKey | null = null;
+      editor.getEditorState().read(() => {
+        const node = $getNearestNodeFromDOMNode(hit.tableEl);
+        if ($isTableNode(node)) {
+          tableKey = node.getKey();
+        }
+      });
+      if (!tableKey) return;
+
+      const startWidths = readColWidths(hit.tableEl);
+      if (startWidths.length < 2) return;
+
+      drag = {
+        tableKey,
+        tableEl: hit.tableEl,
+        tableRect: hit.tableRect,
+        colIndex: hit.colIndex,
+        startX: e.clientX,
+        startWidths,
+        currentWidths: [...startWidths],
+      };
+
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+      setResizeHandle({
+        x: hit.edgeX,
+        top: hit.tableRect.top,
+        height: hit.tableRect.height,
+        dragging: true,
+      });
+    };
+
+    const finishDrag = () => {
+      if (!drag) return;
+      const { tableKey, currentWidths } = drag;
+      drag = null;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      rootEl.style.cursor = '';
+      setResizeHandle(null);
+
+      editor.update(() => {
+        const tableNode = $getNodeByKey<TableNode>(tableKey);
+        if ($isTableNode(tableNode)) {
+          tableNode.setColWidths(currentWidths);
+        }
+      });
+      window.setTimeout(measureActive, 30);
+    };
+
+    const onDoubleClick = (e: MouseEvent) => {
+      const hit = findDividerHit(e.clientX, e.clientY);
+      if (!hit) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      editor.update(() => {
+        const node = $getNearestNodeFromDOMNode(hit.tableEl);
+        if ($isTableNode(node)) {
+          node.setColWidths(undefined);
+        }
+      });
+      const cols = hit.tableEl.querySelectorAll('col');
+      cols.forEach((col) => {
+        col.style.width = '';
+      });
+      setResizeHandle(null);
+      window.setTimeout(measureActive, 30);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    rootEl.addEventListener('pointerdown', onPointerDown, true);
+    rootEl.addEventListener('dblclick', onDoubleClick);
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      rootEl.removeEventListener('pointerdown', onPointerDown, true);
+      rootEl.removeEventListener('dblclick', onDoubleClick);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, [disabled, editor, measureActive]);
 
   const runOnActiveCell = (fn: (cell: TableCellNode, table: TableNode) => void) => {
     if (!active) return;
@@ -228,6 +440,7 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
       const lastCell = firstRow.getLastChild();
       if (!$isTableCellNode(lastCell)) return;
       lastCell.selectStart();
+      table.setColWidths(undefined);
       $insertTableColumn__EXPERIMENTAL(true);
     });
     window.setTimeout(measureActive, 40);
@@ -291,6 +504,17 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
 
   return (
     <>
+      {resizeHandle && (
+        <div
+          className={`se-table-resize-guide ${resizeHandle.dragging ? 'dragging' : ''}`}
+          style={{
+            left: `${resizeHandle.x - 1.5}px`,
+            top: `${resizeHandle.top}px`,
+            height: `${resizeHandle.height}px`,
+          }}
+        />
+      )}
+
       {active && (
         <>
           {/* Notion-style bottom edge "+ New row" bar */}
@@ -361,10 +585,26 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
           <button type="button" onClick={() => runOnActiveCell(() => $insertTableRow__EXPERIMENTAL(true))}>
             <ArrowDown size={14} /> Insert row below
           </button>
-          <button type="button" onClick={() => runOnActiveCell(() => $insertTableColumn__EXPERIMENTAL(false))}>
+          <button
+            type="button"
+            onClick={() =>
+              runOnActiveCell((_cell, table) => {
+                table.setColWidths(undefined);
+                $insertTableColumn__EXPERIMENTAL(false);
+              })
+            }
+          >
             <ArrowLeft size={14} /> Insert column left
           </button>
-          <button type="button" onClick={() => runOnActiveCell(() => $insertTableColumn__EXPERIMENTAL(true))}>
+          <button
+            type="button"
+            onClick={() =>
+              runOnActiveCell((_cell, table) => {
+                table.setColWidths(undefined);
+                $insertTableColumn__EXPERIMENTAL(true);
+              })
+            }
+          >
             <ArrowRight size={14} /> Insert column right
           </button>
 
@@ -415,7 +655,12 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
             <button
               type="button"
               className="se-menu-danger"
-              onClick={() => runOnActiveCell(() => $deleteTableColumn__EXPERIMENTAL())}
+              onClick={() =>
+                runOnActiveCell((_cell, table) => {
+                  table.setColWidths(undefined);
+                  $deleteTableColumn__EXPERIMENTAL();
+                })
+              }
             >
               <Trash2 size={14} /> Delete column
             </button>

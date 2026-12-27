@@ -900,7 +900,7 @@ body,
 [data-sn-theme='dark'] .se-tok-variable { color: #fc8181; }
 [data-sn-theme='dark'] .se-tok-function { color: #4fd1c5; }
 
-/* Notion-Style Fixed-Width Tables */
+/* Notion-Style Tables (fixed 100% outer width, resizable interior columns) */
 .se-table {
   width: 100%;
   max-width: 100%;
@@ -909,10 +909,6 @@ body,
   table-layout: fixed;
   font-size: 0.94em;
   border-radius: 6px;
-}
-
-.se-table col {
-  width: auto !important;
 }
 
 .se-table-row:hover .se-table-cell:not(.se-table-cell-selected):not(.se-table-cell-header) {
@@ -1024,12 +1020,18 @@ body,
 
 .se-table-resize-guide {
   position: fixed;
-  top: 0;
-  bottom: 0;
-  width: 2px;
+  width: 3px;
+  border-radius: 2px;
   background: var(--sn-stylekit-info-color);
+  opacity: 0.72;
   z-index: 90;
   pointer-events: none;
+  transition: opacity 90ms ease;
+}
+
+.se-table-resize-guide.dragging {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--sn-stylekit-info-backdrop-color);
 }
 
 /* Images */
