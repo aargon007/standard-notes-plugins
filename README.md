@@ -1,1 +1,73 @@
-# standard-notes-plugins
+# Standard Notes Custom Plugins
+
+Open-source custom plugins for [Standard Notes](https://standardnotes.com/) built with the documented external component API (`sn-extension-api`), hosted directly via GitHub Pages + `ext.json`.
+
+## Included Plugins
+
+### `super-editor` (Lexical-powered Super Note editor)
+A fast, lightweight, theme-aware block editor designed to bring rich Super Note workflows to Standard Notes:
+- **Rich Text & Blocks:** Headings (H1–H3), Paragraph, Quote, Horizontal Divider, Bold / Italic / Underline / Strikethrough / Inline Code / Links
+- **Lists & Checklists:** Bullet, Numbered, and interactive nested Checklists
+- **Slash Commands (`/`):** Keyboard-navigable menu for inserting any block quickly
+- **Markdown Live Shortcuts:** `# `, `## `, `- `, `1. `, `[] `, `> `, ```` ``` ````, `---`, `**bold**`, `*italic*`, `` `code` ``
+- **Code Blocks:** Syntax highlighting via Prism with language selector & copy button
+- **Tables:** Insert 3×3 grid, add/remove rows & columns, delete table
+- **Collapsible Toggle Sections:** Expandable nested sections with persisted open/closed state (still inspectable when note is locked!)
+- **Callouts:** Info, Tip, Warning, and Caution boxes
+- **Images:** External HTTPS URLs **and** drag-drop/paste/upload inline images with automatic client-side Canvas compression (WebP/JPEG, max 1280px, ≤ 180 KB target + size warning for large payloads)
+- **Find & Replace (`Cmd/Ctrl+F`):** Inline search with match counter, case sensitivity, Replace & Replace All
+- **Import / Export:** Export `.md`, standalone `.html`, Print/PDF, and import `.md`
+- **Safe Plain Text Migration:** Existing free Plain Text notes open cleanly without losing content; saves use a versioned JSON envelope (`custom-super-editor` v1) with clean plain-text `snApi.preview` generation
+
+## Monorepo Layout
+
+```text
+packages/
+├── sn-bridge/        # Typed wrapper over sn-extension-api + SN theme CSS variables
+├── plugin-packager/  # Emits ext.json, offline dist.zip, and entries/*.json
+└── super-editor/     # React + Vite + Lexical Super Editor plugin
+```
+
+## Local Development
+
+```bash
+pnpm install
+pnpm dev
+```
+
+When opened directly in a browser, a **Standalone Dev Host** bar appears automatically so you can:
+- Switch between **Starter**, **Plain Text**, and **Empty** notes
+- Toggle **Locked** (read-only) mode
+- Toggle **Light / Dark** Standard Notes theme variables
+- Preview **Mobile (`390px`)** layout
+- Inspect live serialized `snApi.text` and `snApi.preview`
+
+## Test, Build & Package
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+SN_PLUGIN_BASE_URL="https://<username>.github.io/<repo>" pnpm package
+```
+
+Outputs are written to `release/`:
+- `release/super-editor/index.html` (and assets)
+- `release/super-editor/dist.zip` (offline cache bundle for Standard Notes Desktop)
+- `release/super-editor/ext.json`
+- `release/entries/dev.custom.super-editor.json`
+
+## Install in Standard Notes (via GitHub Pages)
+
+1. Push this repo to GitHub and enable **Settings → Pages → Source: GitHub Actions**.
+2. Wait for the **Build & Publish Standard Notes Plugins** workflow to finish.
+3. In Standard Notes (Desktop or Web), open **Preferences → General → Advanced Options → Install External Package**.
+4. Paste your published descriptor URL:
+   ```text
+   https://<username>.github.io/<repo>/super-editor/ext.json
+   ```
+5. Confirm installation and select **Super Editor** as the editor for any note.
+
+## Notes on Limitations
+- Custom iframe plugins cannot access Standard Notes' native encrypted FileSafe/Files uploader directly. Inline images are therefore auto-compressed and embedded as WebP/JPEG data URLs (with size warnings), and external HTTPS URLs are also supported.
+- Desktop & Web apps cache `dist.zip` cleanly for offline use; mobile clients run custom plugins inside WebView iframes.

@@ -1,0 +1,13 @@
+{
+  "identifier": "dev.custom.super-editor",
+  "name": "Super Editor",
+  "description": "Custom Lexical-powered block editor for Standard Notes with checklists, tables, collapsible toggles, callouts, syntax-highlighted code blocks, compressed inline images, slash commands, find & replace, and Markdown export.",
+  "content_type": "SN|Component",
+  "area": "editor-editor",
+  "version": "0.1.0",
+  "flags": [],
+  "dock_icon": {
+    "type": "svg",
+    "source": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M4 6h16M4 12h10M4 18h14'/><circle cx='19' cy='12' r='2'/></svg>"
+  }
+}

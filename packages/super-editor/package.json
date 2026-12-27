@@ -1,0 +1,44 @@
+{
+  "name": "@sn-custom/super-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Custom block-based Super Editor plugin for Standard Notes, built with Lexical.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@lexical/code": "^0.31.2",
+    "@lexical/history": "^0.31.2",
+    "@lexical/html": "^0.31.2",
+    "@lexical/link": "^0.31.2",
+    "@lexical/list": "^0.31.2",
+    "@lexical/markdown": "^0.31.2",
+    "@lexical/react": "^0.31.2",
+    "@lexical/rich-text": "^0.31.2",
+    "@lexical/selection": "^0.31.2",
+    "@lexical/table": "^0.31.2",
+    "@lexical/utils": "^0.31.2",
+    "@sn-custom/sn-bridge": "workspace:*",
+    "lexical": "^0.31.2",
+    "lucide-react": "^0.511.0",
+    "prismjs": "^1.30.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/prismjs": "^1.26.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.3"
+  }
+}

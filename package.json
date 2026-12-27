@@ -1,0 +1,17 @@
+{
+  "name": "standard-notes-plugins",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Custom open-source plugins for Standard Notes, starting with a Lexical-powered Super Editor.",
+  "packageManager": "pnpm@10.30.3",
+  "scripts": {
+    "dev": "pnpm --filter @sn-custom/super-editor dev",
+    "build": "pnpm --filter @sn-custom/super-editor build",
+    "test": "pnpm --filter @sn-custom/super-editor test",
+    "typecheck": "pnpm -r typecheck",
+    "package": "pnpm build && node packages/plugin-packager/bin/package.mjs --plugin super-editor"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
