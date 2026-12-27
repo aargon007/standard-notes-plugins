@@ -353,7 +353,7 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
       setResizeHandle(null);
 
       editor.update(() => {
-        const tableNode = $getNodeByKey<TableNode>(tableKey);
+        const tableNode = $getNodeByKey(tableKey);
         if ($isTableNode(tableNode)) {
           tableNode.setColWidths(currentWidths);
         }
@@ -400,8 +400,8 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
   const runOnActiveCell = (fn: (cell: TableCellNode, table: TableNode) => void) => {
     if (!active) return;
     editor.update(() => {
-      const cell = $getNodeByKey<TableCellNode>(active.cellKey);
-      const table = $getNodeByKey<TableNode>(active.tableKey);
+      const cell = $getNodeByKey(active.cellKey);
+      const table = $getNodeByKey(active.tableKey);
       if ($isTableCellNode(cell) && $isTableNode(table)) {
         cell.selectStart();
         fn(cell, table);
@@ -414,7 +414,7 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
   const appendBottomRow = () => {
     if (!active) return;
     editor.update(() => {
-      const table = $getNodeByKey<TableNode>(active.tableKey);
+      const table = $getNodeByKey(active.tableKey);
       if (!$isTableNode(table)) return;
       const lastRow = table.getLastChild();
       if (!$isTableRowNode(lastRow)) return;
@@ -433,7 +433,7 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
   const appendRightColumn = () => {
     if (!active) return;
     editor.update(() => {
-      const table = $getNodeByKey<TableNode>(active.tableKey);
+      const table = $getNodeByKey(active.tableKey);
       if (!$isTableNode(table)) return;
       const firstRow = table.getFirstChild();
       if (!$isTableRowNode(firstRow)) return;

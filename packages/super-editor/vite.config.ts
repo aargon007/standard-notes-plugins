@@ -75,10 +75,10 @@ export default defineConfig({
     target: 'es2020',
     assetsInlineLimit: 100000000,
     cssCodeSplit: false,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         format: 'iife',
-        inlineDynamicImports: true,
+        codeSplitting: false,
         entryFileNames: 'assets/index.js',
         assetFileNames: 'assets/[name][extname]',
       },

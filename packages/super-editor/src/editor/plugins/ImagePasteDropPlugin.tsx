@@ -1,5 +1,5 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { COMMAND_PRIORITY_HIGH, PASTE_COMMAND } from 'lexical';
+import { COMMAND_PRIORITY_HIGH, PASTE_COMMAND, type PasteCommandType } from 'lexical';
 import { useEffect } from 'react';
 import { insertImage } from '../editorCommands.ts';
 import { compressImageFile, formatBytes } from '../imageCompression.ts';
@@ -40,8 +40,9 @@ export function ImagePasteDropPlugin({
 
     const unregisterPaste = editor.registerCommand(
       PASTE_COMMAND,
-      (event: ClipboardEvent) => {
-        const items = event.clipboardData?.items;
+      (event: PasteCommandType) => {
+        if (!('clipboardData' in event) || !event.clipboardData) return false;
+        const items = event.clipboardData.items;
         if (!items) return false;
         for (const item of items) {
           if (item.type.startsWith('image/')) {

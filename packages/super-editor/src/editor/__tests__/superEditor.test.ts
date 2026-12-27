@@ -1,4 +1,4 @@
-import { registerCodeHighlighting } from '@lexical/code';
+import { registerCodeHighlighting } from '@lexical/code-prism';
 import { createEditor } from 'lexical';
 import { describe, expect, it } from 'vitest';
 import { $buildStarterNote, EDITOR_NODES } from '../editorCommands.ts';
