@@ -1,6 +1,7 @@
 import { $createHorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
 import {
   $createCodeNode,
+  CodeHighlightNode,
   CodeNode,
 } from '@lexical/code';
 import {
@@ -67,6 +68,7 @@ export const EDITOR_NODES = [
   ListNode,
   ListItemNode,
   CodeNode,
+  CodeHighlightNode,
   LinkNode,
   TableNode,
   TableRowNode,

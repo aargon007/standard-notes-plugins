@@ -4,7 +4,7 @@
   "description": "Custom Lexical-powered block editor for Standard Notes with checklists, tables, collapsible toggles, callouts, syntax-highlighted code blocks, compressed inline images, slash commands, find & replace, and Markdown export.",
   "content_type": "SN|Component",
   "area": "editor-editor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "flags": [],
   "dock_icon": {
     "type": "svg",

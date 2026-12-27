@@ -1,4 +1,7 @@
+import { registerCodeHighlighting } from '@lexical/code';
+import { createEditor } from 'lexical';
 import { describe, expect, it } from 'vitest';
+import { $buildStarterNote, EDITOR_NODES } from '../editorCommands.ts';
 import {
   estimateDataUrlBytes,
   fitWithinBounds,
@@ -110,5 +113,28 @@ describe('imageCompression helpers', () => {
     expect(formatBytes(512)).toBe('512 B');
     expect(formatBytes(2048)).toBe('2.0 KB');
     expect(formatBytes(2 * 1024 * 1024)).toBe('2.00 MB');
+  });
+});
+
+describe('Lexical editor registration', () => {
+  it('registers all nodes required by CodeHighlightPlugin and starter note', () => {
+    const editor = createEditor({
+      namespace: 'TestSuperEditor',
+      nodes: EDITOR_NODES,
+      onError: (err) => {
+        throw err;
+      },
+    });
+    const unregister = registerCodeHighlighting(editor);
+    editor.update(
+      () => {
+        $buildStarterNote();
+      },
+      { discrete: true },
+    );
+    const json = editor.getEditorState().toJSON() as unknown as Record<string, unknown>;
+    const preview = extractPreviewFromRawNote(serializeToEnvelope(json));
+    expect(preview).toContain('Welcome to Super Editor');
+    unregister();
   });
 });
