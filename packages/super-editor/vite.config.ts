@@ -50,6 +50,12 @@ function singleFilePlugin(): Plugin {
 
       // Also strip any lingering crossorigin attributes on remaining tags
       html = html.replace(/\s+crossorigin(?:=["'][^"']*["'])?/gi, '');
+
+      // Inject strict CSP into production single-file HTML (dev server keeps HMR working)
+      const cspMeta =
+        `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: http: data:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />`;
+      html = html.replace('<head>', () => `<head>\n    ${cspMeta}`);
+
       htmlAsset.source = html;
     },
   };

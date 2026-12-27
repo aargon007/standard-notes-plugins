@@ -29,6 +29,9 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv.slice(2));
+if (!/^[a-z0-9][a-z0-9-]*$/i.test(args.plugin)) {
+  throw new Error(`Invalid plugin name: "${args.plugin}". Expected alphanumeric characters and hyphens only.`);
+}
 const pluginDir = join(repoRoot, 'packages', args.plugin);
 const manifestPath = join(pluginDir, 'plugin.manifest.json');
 const pkgJsonPath = join(pluginDir, 'package.json');

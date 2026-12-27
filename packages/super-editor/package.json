@@ -1,6 +1,6 @@
 {
   "name": "@sn-custom/super-editor",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "description": "Custom block-based Super Editor plugin for Standard Notes, built with Lexical.",

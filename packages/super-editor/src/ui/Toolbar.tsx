@@ -92,6 +92,7 @@ import {
   importMarkdownIntoEditor,
 } from '../editor/exporters.ts';
 import { CODE_LANGUAGES } from '../editor/plugins/CodeHighlightPlugin.tsx';
+import { normalizePromptLinkUrl } from '../editor/sanitize.ts';
 
 type BlockType = 'paragraph' | 'h1' | 'h2' | 'h3' | 'quote' | 'code' | 'bullet' | 'number' | 'check';
 
@@ -270,9 +271,12 @@ export function Toolbar({
     }
     const url = window.prompt('Enter link URL (https://...)');
     if (!url) return;
-    const normalized = /^https?:\/\/|^mailto:|^#/i.test(url.trim())
-      ? url.trim()
-      : `https://${url.trim()}`;
+    const normalized = normalizePromptLinkUrl(url);
+    if (!normalized) {
+      onStatus({ text: 'Only https://, http://, mailto:, and # links are allowed.', tone: 'warning' });
+      window.setTimeout(() => onStatus(null), 3000);
+      return;
+    }
     editor.dispatchCommand(TOGGLE_LINK_COMMAND, normalized);
   };
 

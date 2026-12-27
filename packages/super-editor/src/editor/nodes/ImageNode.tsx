@@ -12,6 +12,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { estimateDataUrlBytes, formatBytes } from '../imageCompression.ts';
+import { sanitizeImageSrc } from '../sanitize.ts';
 
 export type SerializedImageNode = Spread<
   {
@@ -40,8 +41,9 @@ function ImageComponent({
   const [editingCaption, setEditingCaption] = useState(false);
   const [captionDraft, setCaptionDraft] = useState(caption);
   const [selected, setSelected] = useState(false);
-  const isInline = src.startsWith('data:image/');
-  const inlineSizeLabel = isInline ? formatBytes(estimateDataUrlBytes(src)) : null;
+  const safeSrc = sanitizeImageSrc(src);
+  const isInline = Boolean(safeSrc && safeSrc.startsWith('data:image/'));
+  const inlineSizeLabel = isInline && safeSrc ? formatBytes(estimateDataUrlBytes(safeSrc)) : null;
 
   const commitCaption = () => {
     setEditingCaption(false);
@@ -78,7 +80,11 @@ function ImageComponent({
       contentEditable={false}
     >
       <div className="se-image-frame" style={width ? { maxWidth: `${width}px` } : undefined}>
-        <img src={src} alt={alt || caption || 'Note image'} loading="lazy" />
+        {safeSrc ? (
+          <img src={safeSrc} alt={alt || caption || 'Note image'} loading="lazy" />
+        ) : (
+          <div className="se-image-blocked">Blocked unsafe image URL</div>
+        )}
         {editor.isEditable() && selected && (
           <div
             className="se-image-controls"
@@ -168,7 +174,7 @@ export class ImageNode extends DecoratorNode<ReactNode> {
     key?: NodeKey,
   ) {
     super(key);
-    this.__src = src;
+    this.__src = sanitizeImageSrc(src) ?? '';
     this.__alt = alt;
     this.__caption = caption;
     this.__width = width;
@@ -196,13 +202,16 @@ export class ImageNode extends DecoratorNode<ReactNode> {
 
   exportDOM(): DOMExportOutput {
     const figure = document.createElement('figure');
-    const img = document.createElement('img');
-    img.src = this.__src;
-    img.alt = this.__alt || this.__caption || '';
-    if (this.__width) {
-      img.style.maxWidth = `${this.__width}px`;
+    const safeSrc = sanitizeImageSrc(this.__src);
+    if (safeSrc) {
+      const img = document.createElement('img');
+      img.src = safeSrc;
+      img.alt = this.__alt || this.__caption || '';
+      if (this.__width) {
+        img.style.maxWidth = `${this.__width}px`;
+      }
+      figure.appendChild(img);
     }
-    figure.appendChild(img);
     if (this.__caption) {
       const cap = document.createElement('figcaption');
       cap.textContent = this.__caption;
@@ -213,10 +222,10 @@ export class ImageNode extends DecoratorNode<ReactNode> {
 
   static importJSON(json: SerializedImageNode): ImageNode {
     return $createImageNode({
-      src: json.src,
-      alt: json.alt,
-      caption: json.caption,
-      width: json.width ?? null,
+      src: sanitizeImageSrc(json.src) ?? '',
+      alt: typeof json.alt === 'string' ? json.alt : '',
+      caption: typeof json.caption === 'string' ? json.caption : '',
+      width: typeof json.width === 'number' && Number.isFinite(json.width) ? json.width : null,
     });
   }
 

@@ -3,6 +3,7 @@ import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
 import { $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND } from 'lexical';
 import { Bold, Code, Italic, Link as LinkIcon, Strikethrough, Underline } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { normalizePromptLinkUrl } from '../editor/sanitize.ts';
 
 export function FloatingToolbar() {
   const [editor] = useLexicalComposerContext();
@@ -76,9 +77,8 @@ export function FloatingToolbar() {
     }
     const url = window.prompt('Enter URL');
     if (!url) return;
-    const normalized = /^https?:\/\/|^mailto:|^#/i.test(url.trim())
-      ? url.trim()
-      : `https://${url.trim()}`;
+    const normalized = normalizePromptLinkUrl(url);
+    if (!normalized) return;
     editor.dispatchCommand(TOGGLE_LINK_COMMAND, normalized);
   };
 

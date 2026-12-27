@@ -18,6 +18,7 @@ import { EDITOR_NODES } from './editor/editorCommands.ts';
 import { editorTheme } from './editor/editorTheme.ts';
 import { formatBytes } from './editor/imageCompression.ts';
 import { SUPER_MARKDOWN_TRANSFORMERS } from './editor/markdownTransformers.ts';
+import { isSafeLinkUrl } from './editor/sanitize.ts';
 import { CodeHighlightPlugin } from './editor/plugins/CodeHighlightPlugin.tsx';
 import { CollapsiblePlugin } from './editor/plugins/CollapsiblePlugin.tsx';
 import { ImagePasteDropPlugin } from './editor/plugins/ImagePasteDropPlugin.tsx';
@@ -174,7 +175,7 @@ export function App() {
           <ListPlugin />
           <CheckListPlugin />
           <TabIndentationPlugin />
-          <LinkPlugin />
+          <LinkPlugin validateUrl={isSafeLinkUrl} />
           <HorizontalRulePlugin />
           <TablePlugin
             hasCellMerge={false}

@@ -8,6 +8,12 @@ import {
   formatBytes,
 } from '../imageCompression.ts';
 import {
+  isSafeLinkUrl,
+  normalizePromptLinkUrl,
+  sanitizeImageSrc,
+  sanitizeLinkUrl,
+} from '../sanitize.ts';
+import {
   extractPreviewFromRawNote,
   parseIncomingNote,
   serializeToEnvelope,
@@ -136,5 +142,29 @@ describe('Lexical editor registration', () => {
     const preview = extractPreviewFromRawNote(serializeToEnvelope(json));
     expect(preview).toContain('Welcome to Super Editor');
     unregister();
+  });
+});
+
+describe('URL sanitization', () => {
+  it('allows only safe link schemes and blocks javascript/data URLs', () => {
+    expect(sanitizeLinkUrl('https://example.com')).toBe('https://example.com');
+    expect(sanitizeLinkUrl('http://example.com')).toBe('http://example.com');
+    expect(sanitizeLinkUrl('mailto:hi@example.com')).toBe('mailto:hi@example.com');
+    expect(sanitizeLinkUrl('#section')).toBe('#section');
+    expect(sanitizeLinkUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeLinkUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
+    expect(isSafeLinkUrl('javascript:void(0)')).toBe(false);
+    expect(normalizePromptLinkUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizePromptLinkUrl('example.com')).toBe('https://example.com');
+  });
+
+  it('allows only https/http URLs and base64 raster data images', () => {
+    expect(sanitizeImageSrc('https://example.com/a.png')).toBe('https://example.com/a.png');
+    expect(sanitizeImageSrc('data:image/webp;base64,AAAABBBB==')).toBe(
+      'data:image/webp;base64,AAAABBBB==',
+    );
+    expect(sanitizeImageSrc('data:image/svg+xml;base64,PHN2Zz4=')).toBeNull();
+    expect(sanitizeImageSrc('data:text/html;base64,PHNjcmlwdD4=')).toBeNull();
+    expect(sanitizeImageSrc('javascript:alert(1)')).toBeNull();
   });
 });

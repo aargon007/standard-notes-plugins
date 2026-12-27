@@ -7,6 +7,7 @@ import {
   formatBytes,
   type CompressedImageResult,
 } from '../editor/imageCompression.ts';
+import { sanitizeImageSrc } from '../editor/sanitize.ts';
 
 export function ImageDialog({
   open,
@@ -74,13 +75,13 @@ export function ImageDialog({
       return;
     }
 
-    const cleanUrl = url.trim();
-    if (!/^https?:\/\//i.test(cleanUrl)) {
+    const safeUrl = sanitizeImageSrc(url);
+    if (!safeUrl || safeUrl.startsWith('data:')) {
       setError('Enter a valid https:// or http:// image URL.');
       return;
     }
     insertImage(editor, {
-      src: cleanUrl,
+      src: safeUrl,
       alt: alt.trim(),
       caption: caption.trim(),
     });

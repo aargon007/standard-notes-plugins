@@ -17,7 +17,7 @@ A fast, lightweight block editor designed to bring rich Super Note workflows to 
 - **Slash Commands (`/`):** Keyboard-navigable menu for inserting any block quickly
 - **Markdown Live Shortcuts:** `# `, `## `, `- `, `1. `, `[] `, `> `, ```` ``` ````, `---`, `**bold**`, `*italic*`, `` `code` ``
 - **Code Blocks:** Syntax highlighting via Prism with language selector & copy button
-- **Notion-Style Tables:** Visual 6×6 grid picker, edge `+ New row` / `+` column buttons, per-cell action menu (insert above/below/left/right, toggle header row/column, cell color tints, clear cell, delete row/column/table), drag-to-resize columns, horizontal scroll, and `Tab` in the last cell to append a row
+- **Notion-Style Tables:** Visual 6×6 grid picker, edge `+ New row` / `+` column buttons, per-cell action menu (insert above/below/left/right, toggle header row/column, cell color tints, clear cell, delete row/column/table), fixed 100% width layout, horizontal scroll, and `Tab` in the last cell to append a row
 - **Collapsible Toggle Sections:** Expandable nested sections with persisted open/closed state (still inspectable when note is locked!)
 - **Callouts:** Info, Tip, Warning, and Caution boxes
 - **Images:** External HTTPS URLs **and** drag-drop/paste/upload inline images with automatic client-side Canvas compression (WebP/JPEG, max 1280px, ≤ 180 KB target + size warning for large payloads)

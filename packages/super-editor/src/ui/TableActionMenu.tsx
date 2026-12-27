@@ -15,7 +15,6 @@ import {
 } from '@lexical/table';
 import {
   $createParagraphNode,
-  $getNearestNodeFromDOMNode,
   $getNodeByKey,
   $getSelection,
   $isRangeSelection,
@@ -65,9 +64,7 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
   const [active, setActive] = useState<ActiveTableRect | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-  const [resizeGuideX, setResizeGuideX] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const hoveredTableRef = useRef<HTMLElement | null>(null);
 
   const measureActive = useCallback(() => {
     if (disabled) {
@@ -186,107 +183,7 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
     );
   }, [disabled, editor]);
 
-  // Interactive drag-to-resize column borders
-  useEffect(() => {
-    if (disabled) return;
-    const rootEl = editor.getRootElement();
-    if (!rootEl) return;
-
-    let resizing: {
-      tableKey: NodeKey;
-      colIndex: number;
-      startX: number;
-      startWidths: number[];
-    } | null = null;
-
-    const getColumnInfo = (target: EventTarget | null) => {
-      if (!(target instanceof HTMLElement)) return null;
-      const cellEl = target.closest('td, th') as HTMLTableCellElement | null;
-      if (!cellEl || !rootEl.contains(cellEl)) return null;
-      const tableEl = cellEl.closest('table');
-      if (!tableEl) return null;
-      const rect = cellEl.getBoundingClientRect();
-      const nearRightEdge = Math.abs(rect.right - lastPointerX) <= 6;
-      if (!nearRightEdge) return null;
-      return { cellEl, tableEl, edgeX: rect.right };
-    };
-
-    let lastPointerX = 0;
-
-    const onMouseMove = (e: MouseEvent) => {
-      lastPointerX = e.clientX;
-      if (resizing) {
-        setResizeGuideX(e.clientX);
-        return;
-      }
-      const hit = getColumnInfo(e.target);
-      if (hit) {
-        rootEl.style.cursor = 'col-resize';
-        hoveredTableRef.current = hit.tableEl;
-      } else if (rootEl.style.cursor === 'col-resize') {
-        rootEl.style.cursor = '';
-      }
-    };
-
-    const onMouseDown = (e: MouseEvent) => {
-      lastPointerX = e.clientX;
-      const hit = getColumnInfo(e.target);
-      if (!hit) return;
-
-      e.preventDefault();
-      e.stopPropagation();
-
-      const headerRow = hit.tableEl.rows[0];
-      if (!headerRow) return;
-      const startWidths = Array.from(headerRow.cells).map(
-        (c) => Math.max(60, Math.round(c.getBoundingClientRect().width)),
-      );
-      const colIndex = hit.cellEl.cellIndex;
-
-      let tableKey: NodeKey | null = null;
-      editor.getEditorState().read(() => {
-        const node = $getNearestNodeFromDOMNode(hit.tableEl);
-        if ($isTableNode(node)) {
-          tableKey = node.getKey();
-        }
-      });
-      if (!tableKey) return;
-
-      resizing = { tableKey, colIndex, startX: e.clientX, startWidths };
-      setResizeGuideX(e.clientX);
-      document.body.style.cursor = 'col-resize';
-    };
-
-    const onMouseUp = (e: MouseEvent) => {
-      if (!resizing) return;
-      const delta = e.clientX - resizing.startX;
-      const nextWidths = [...resizing.startWidths];
-      nextWidths[resizing.colIndex] = Math.max(72, Math.round(nextWidths[resizing.colIndex] + delta));
-      const { tableKey } = resizing;
-      resizing = null;
-      setResizeGuideX(null);
-      document.body.style.cursor = '';
-      rootEl.style.cursor = '';
-
-      editor.update(() => {
-        const tableNode = $getNodeByKey<TableNode>(tableKey);
-        if ($isTableNode(tableNode)) {
-          tableNode.setColWidths(nextWidths);
-        }
-      });
-      window.setTimeout(measureActive, 30);
-    };
-
-    rootEl.addEventListener('mousemove', onMouseMove);
-    rootEl.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    return () => {
-      rootEl.removeEventListener('mousemove', onMouseMove);
-      rootEl.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      document.body.style.cursor = '';
-    };
-  }, [disabled, editor, measureActive]);
+  // Tables stay at a fixed 100% width matching the editor column (no freeform drag resizing).
 
   const runOnActiveCell = (fn: (cell: TableCellNode, table: TableNode) => void) => {
     if (!active) return;
@@ -394,13 +291,6 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
 
   return (
     <>
-      {resizeGuideX !== null && (
-        <div
-          className="se-table-resize-guide"
-          style={{ left: `${resizeGuideX}px` }}
-        />
-      )}
-
       {active && (
         <>
           {/* Notion-style bottom edge "+ New row" bar */}
