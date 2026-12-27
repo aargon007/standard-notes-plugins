@@ -832,7 +832,7 @@ body,
 
 .se-collapsible-title {
   position: relative;
-  padding: 0.6em 0.9em 0.6em 2em;
+  padding: 0.6em 0.9em 0.6em 2.65em;
   font-weight: 600;
   cursor: text;
   user-select: text;
@@ -841,13 +841,28 @@ body,
 .se-collapsible-title::before {
   content: '▸';
   position: absolute;
-  left: 0.72em;
+  left: 0.5em;
   top: 50%;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
   transform: translateY(-50%) rotate(0deg);
-  transition: transform 140ms ease;
-  color: var(--sn-stylekit-secondary-foreground-color);
+  transition: transform 140ms ease, background-color 120ms ease, color 120ms ease;
+  color: var(--sn-stylekit-contrast-foreground-color);
   cursor: pointer;
-  font-size: 13px;
+  user-select: none;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.se-collapsible-title:hover::before {
+  background: var(--sn-stylekit-info-backdrop-color);
+  color: var(--sn-stylekit-info-color);
 }
 
 .se-collapsible[data-open='true'] > .se-collapsible-title::before {
@@ -1538,6 +1553,12 @@ body,
 
 .se-modal-sm {
   max-width: 400px;
+}
+
+.se-link-modal :is(input, button):focus,
+.se-link-modal :is(input, button):focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .se-modal-footer-split {

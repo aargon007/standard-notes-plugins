@@ -125,7 +125,7 @@ export class CollapsibleTitleNode extends ElementNode {
       const rect = dom.getBoundingClientRect();
       // Clicking the chevron area toggles open/closed, even when locked/read-only.
       const clickedToggleGutter =
-        event.clientX - rect.left < 28 || target?.getAttribute('data-toggle-hit') === 'true';
+        event.clientX - rect.left < 38 || target?.getAttribute('data-toggle-hit') === 'true';
       if (clickedToggleGutter || !editor.isEditable()) {
         editor.update(() => {
           const container = this.getParent();

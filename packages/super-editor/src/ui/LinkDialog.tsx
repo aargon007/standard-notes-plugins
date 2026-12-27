@@ -216,7 +216,7 @@ export function LinkDialog({
   return (
     <div className="se-modal-backdrop" onClick={onClose}>
       <form
-        className="se-modal se-modal-sm"
+        className="se-modal se-modal-sm se-link-modal"
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
         role="dialog"
