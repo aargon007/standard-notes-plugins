@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Custom open-source plugins for Standard Notes, starting with a Lexical-powered Super Editor.",
+  "license": "MIT",
   "packageManager": "pnpm@10.30.3",
   "scripts": {
     "dev": "pnpm --filter @sn-custom/super-editor dev",

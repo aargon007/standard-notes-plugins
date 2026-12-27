@@ -83,3 +83,7 @@ Direct offline bundle (`dist.zip`) and entry JSON are published alongside it:
 ## Notes on Limitations
 - Custom iframe plugins cannot access Standard Notes' native encrypted FileSafe/Files uploader directly. Inline images are therefore auto-compressed and embedded as WebP/JPEG data URLs (with size warnings), and external HTTPS URLs are also supported.
 - Desktop & Web apps cache `dist.zip` cleanly for offline use; mobile clients run custom plugins inside WebView iframes.
+
+## License
+
+[MIT](LICENSE) © 2026 Md Muhaiminul
