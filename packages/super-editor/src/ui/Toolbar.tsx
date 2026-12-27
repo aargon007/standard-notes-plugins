@@ -9,14 +9,7 @@ import {
   ListNode,
 } from '@lexical/list';
 import { $isHeadingNode } from '@lexical/rich-text';
-import {
-  $deleteTableColumn__EXPERIMENTAL,
-  $deleteTableRow__EXPERIMENTAL,
-  $getTableCellNodeFromLexicalNode,
-  $insertTableColumn__EXPERIMENTAL,
-  $insertTableRow__EXPERIMENTAL,
-  $isTableNode,
-} from '@lexical/table';
+import { $patchStyleText } from '@lexical/selection';
 import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from '@lexical/utils';
 import {
   $getSelection,
@@ -24,29 +17,39 @@ import {
   CAN_REDO_COMMAND,
   CAN_UNDO_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
+  FORMAT_ELEMENT_COMMAND,
   FORMAT_TEXT_COMMAND,
+  INDENT_CONTENT_COMMAND,
+  OUTDENT_CONTENT_COMMAND,
   REDO_COMMAND,
   SELECTION_CHANGE_COMMAND,
   UNDO_COMMAND,
+  type ElementFormatType,
 } from 'lexical';
 import {
   AlertTriangle,
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  Baseline,
   Bold,
   Calendar,
+  Check,
   CheckSquare,
   ChevronDown,
   ChevronRightSquare,
   Clock,
   Code,
-  Columns2,
   Copy,
   Download,
   FileCode2,
-  FileText,
   Heading1,
   Heading2,
   Heading3,
   Image as ImageIcon,
+  IndentDecrease,
+  IndentIncrease,
   Info,
   Italic,
   Lightbulb,
@@ -54,16 +57,18 @@ import {
   List,
   ListOrdered,
   Minus,
+  Moon,
+  PanelLeft,
   Plus,
   Printer,
   Quote,
   Redo2,
-  Rows2,
   Search,
   ShieldAlert,
   Strikethrough,
+  Sun,
   Table as TableIcon,
-  Trash2,
+  Type,
   Underline,
   Undo2,
   Upload,
@@ -90,13 +95,44 @@ import { CODE_LANGUAGES } from '../editor/plugins/CodeHighlightPlugin.tsx';
 
 type BlockType = 'paragraph' | 'h1' | 'h2' | 'h3' | 'quote' | 'code' | 'bullet' | 'number' | 'check';
 
+const TEXT_COLORS = [
+  { label: 'Default', value: '' },
+  { label: 'Muted', value: '#9e99b0' },
+  { label: 'Purple', value: '#a483ff' },
+  { label: 'Blue', value: '#60a5fa' },
+  { label: 'Green', value: '#4ade80' },
+  { label: 'Amber', value: '#fbbf24' },
+  { label: 'Orange', value: '#fb923c' },
+  { label: 'Red', value: '#f87171' },
+];
+
+const HIGHLIGHT_COLORS = [
+  { label: 'None', value: '' },
+  { label: 'Purple', value: 'rgba(139, 102, 255, 0.28)' },
+  { label: 'Blue', value: 'rgba(96, 165, 250, 0.24)' },
+  { label: 'Green', value: 'rgba(74, 222, 128, 0.22)' },
+  { label: 'Yellow', value: 'rgba(250, 204, 21, 0.26)' },
+  { label: 'Orange', value: 'rgba(251, 146, 60, 0.26)' },
+  { label: 'Red', value: 'rgba(248, 113, 113, 0.24)' },
+];
+
+type MenuKey = 'block' | 'color' | 'align' | 'insert' | 'more' | null;
+
 export function Toolbar({
   disabled,
+  theme,
+  outlineOpen,
+  onToggleOutline,
+  onToggleTheme,
   onOpenImageDialog,
   onToggleFind,
   onStatus,
 }: {
   disabled: boolean;
+  theme: 'light' | 'dark';
+  outlineOpen: boolean;
+  onToggleOutline: () => void;
+  onToggleTheme: () => void;
   onOpenImageDialog: () => void;
   onToggleFind: () => void;
   onStatus: (msg: { text: string; tone: 'info' | 'warning' | 'error' } | null) => void;
@@ -106,33 +142,16 @@ export function Toolbar({
   const [canRedo, setCanRedo] = useState(false);
   const [blockType, setBlockType] = useState<BlockType>('paragraph');
   const [codeLanguage, setCodeLanguage] = useState<string>('typescript');
+  const [elementFormat, setElementFormat] = useState<ElementFormatType>('left');
   const [isBold, setIsBold] = useState(false);
   const [isItalic, setIsItalic] = useState(false);
   const [isUnderline, setIsUnderline] = useState(false);
   const [isStrike, setIsStrike] = useState(false);
   const [isCode, setIsCode] = useState(false);
   const [isLink, setIsLink] = useState(false);
-  const [inTable, setInTable] = useState(false);
-  const [showInsertMenu, setShowInsertMenu] = useState(false);
-  const [showMoreMenu, setShowMoreMenu] = useState(false);
-  const [showBlockMenu, setShowBlockMenu] = useState(false);
+  const [openMenu, setOpenMenu] = useState<MenuKey>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left?: number; right?: number }>({ top: 0 });
-
-  const openMenuAt = (
-    el: HTMLButtonElement,
-    which: 'block' | 'insert' | 'more',
-    alignRight = false,
-  ) => {
-    const rect = el.getBoundingClientRect();
-    setMenuPos(
-      alignRight
-        ? { top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) }
-        : { top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - 224)) },
-    );
-    setShowBlockMenu(which === 'block' ? (v) => !v : false);
-    setShowInsertMenu(which === 'insert' ? (v) => !v : false);
-    setShowMoreMenu(which === 'more' ? (v) => !v : false);
-  };
+  const [gridHover, setGridHover] = useState<{ rows: number; cols: number }>({ rows: 3, cols: 3 });
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -151,9 +170,6 @@ export function Toolbar({
     const parent = anchorNode.getParent();
     setIsLink($isLinkNode(parent) || $isLinkNode(anchorNode));
 
-    const tableCell = $getTableCellNodeFromLexicalNode(anchorNode);
-    setInTable(tableCell !== null);
-
     let element =
       anchorNode.getKey() === 'root'
         ? anchorNode
@@ -165,10 +181,17 @@ export function Toolbar({
       element = anchorNode.getTopLevelElementOrThrow();
     }
 
+    if ('getFormatType' in element && typeof element.getFormatType === 'function') {
+      const fmt = element.getFormatType() as ElementFormatType;
+      setElementFormat(fmt || 'left');
+    }
+
     if ($isListNode(element)) {
       const parentList = $getNearestNodeOfType<ListNode>(anchorNode, ListNode);
       const listType = parentList ? parentList.getListType() : element.getListType();
-      setBlockType(listType === 'bullet' || listType === 'number' || listType === 'check' ? listType : 'bullet');
+      setBlockType(
+        listType === 'bullet' || listType === 'number' || listType === 'check' ? listType : 'bullet',
+      );
     } else if ($isHeadingNode(element)) {
       const tag = element.getTag();
       setBlockType(tag === 'h1' || tag === 'h2' || tag === 'h3' ? tag : 'h3');
@@ -216,18 +239,29 @@ export function Toolbar({
     );
   }, [editor, updateToolbar]);
 
-  // Close popovers when clicking outside
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
       if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
-        setShowInsertMenu(false);
-        setShowMoreMenu(false);
-        setShowBlockMenu(false);
+        setOpenMenu(null);
       }
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, []);
+
+  const toggleMenu = (el: HTMLButtonElement, key: Exclude<MenuKey, null>, alignRight = false) => {
+    if (openMenu === key) {
+      setOpenMenu(null);
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    setMenuPos(
+      alignRight
+        ? { top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) }
+        : { top: rect.bottom + 6, left: Math.max(8, Math.min(rect.left, window.innerWidth - 250)) },
+    );
+    setOpenMenu(key);
+  };
 
   const handleToggleLink = () => {
     if (isLink) {
@@ -240,6 +274,16 @@ export function Toolbar({
       ? url.trim()
       : `https://${url.trim()}`;
     editor.dispatchCommand(TOGGLE_LINK_COMMAND, normalized);
+  };
+
+  const applyTextStyle = (styles: Record<string, string>) => {
+    editor.update(() => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) {
+        $patchStyleText(selection, styles);
+      }
+    });
+    setOpenMenu(null);
   };
 
   const handleCodeLanguageChange = (lang: string) => {
@@ -275,26 +319,6 @@ export function Toolbar({
     }
   };
 
-  const handleTableOp = (op: 'addRow' | 'delRow' | 'addCol' | 'delCol' | 'deleteTable') => {
-    editor.update(() => {
-      if (op === 'addRow') {
-        $insertTableRow__EXPERIMENTAL(true);
-      } else if (op === 'delRow') {
-        $deleteTableRow__EXPERIMENTAL();
-      } else if (op === 'addCol') {
-        $insertTableColumn__EXPERIMENTAL(true);
-      } else if (op === 'delCol') {
-        $deleteTableColumn__EXPERIMENTAL();
-      } else if (op === 'deleteTable') {
-        const selection = $getSelection();
-        if ($isRangeSelection(selection)) {
-          const table = $findMatchingParent(selection.anchor.getNode(), $isTableNode);
-          if (table) table.remove();
-        }
-      }
-    });
-  };
-
   const handleImportMarkdownFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -306,20 +330,49 @@ export function Toolbar({
   };
 
   const blockLabels: Record<BlockType, string> = {
-    paragraph: 'Text',
+    paragraph: 'Normal',
     h1: 'Heading 1',
     h2: 'Heading 2',
     h3: 'Heading 3',
     quote: 'Quote',
     code: 'Code',
-    bullet: 'Bullet List',
-    number: 'Numbered',
+    bullet: 'Bulleted List',
+    number: 'Numbered List',
     check: 'Checklist',
   };
+
+  const AlignIcon =
+    elementFormat === 'center'
+      ? AlignCenter
+      : elementFormat === 'right'
+        ? AlignRight
+        : elementFormat === 'justify'
+          ? AlignJustify
+          : AlignLeft;
 
   return (
     <div className="se-toolbar" ref={toolbarRef} role="toolbar" aria-label="Formatting toolbar">
       <div className="se-toolbar-scroll">
+        <button
+          type="button"
+          className={`se-tb-btn ${outlineOpen ? 'active' : ''}`}
+          onClick={onToggleOutline}
+          title="Toggle Outline / Table of Contents"
+        >
+          <PanelLeft size={16} />
+        </button>
+
+        <button
+          type="button"
+          className="se-tb-btn"
+          onClick={onToggleFind}
+          title="Find & Replace (Cmd/Ctrl+F)"
+        >
+          <Search size={15} />
+        </button>
+
+        <span className="se-tb-sep" />
+
         <button
           type="button"
           className="se-tb-btn"
@@ -327,7 +380,7 @@ export function Toolbar({
           onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}
           title="Undo (Cmd/Ctrl+Z)"
         >
-          <Undo2 size={16} />
+          <Undo2 size={15} />
         </button>
         <button
           type="button"
@@ -336,42 +389,89 @@ export function Toolbar({
           onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}
           title="Redo (Cmd/Ctrl+Shift+Z)"
         >
-          <Redo2 size={16} />
+          <Redo2 size={15} />
         </button>
 
         <span className="se-tb-sep" />
 
-        {/* Block type dropdown */}
+        {/* Block type dropdown (inspired by SN Super Editor) */}
         <div className="se-dropdown-wrap">
           <button
             type="button"
             className="se-tb-btn se-tb-select"
             disabled={disabled}
-            onClick={(e) => openMenuAt(e.currentTarget, 'block')}
+            onClick={(e) => toggleMenu(e.currentTarget, 'block')}
           >
             <span>{blockLabels[blockType]}</span>
-            <ChevronDown size={14} />
+            <ChevronDown size={13} />
           </button>
-          {showBlockMenu && (
-            <div className="se-menu" style={menuPos}>
-              <button type="button" onClick={() => { formatParagraph(editor); setShowBlockMenu(false); }}>
-                <FileText size={15} /> Paragraph
-              </button>
-              <button type="button" onClick={() => { formatHeading(editor, 'h1'); setShowBlockMenu(false); }}>
-                <Heading1 size={15} /> Heading 1
-              </button>
-              <button type="button" onClick={() => { formatHeading(editor, 'h2'); setShowBlockMenu(false); }}>
-                <Heading2 size={15} /> Heading 2
-              </button>
-              <button type="button" onClick={() => { formatHeading(editor, 'h3'); setShowBlockMenu(false); }}>
-                <Heading3 size={15} /> Heading 3
-              </button>
-              <button type="button" onClick={() => { formatQuote(editor); setShowBlockMenu(false); }}>
-                <Quote size={15} /> Quote
-              </button>
-              <button type="button" onClick={() => { formatCodeBlock(editor, 'typescript'); setShowBlockMenu(false); }}>
-                <FileCode2 size={15} /> Code Block
-              </button>
+          {openMenu === 'block' && (
+            <div className="se-menu se-menu-block" style={menuPos}>
+              {(
+                [
+                  { id: 'paragraph', label: 'Normal', icon: <Type size={15} />, run: () => formatParagraph(editor) },
+                  { id: 'h1', label: 'Heading 1', icon: <Heading1 size={15} />, run: () => formatHeading(editor, 'h1') },
+                  { id: 'h2', label: 'Heading 2', icon: <Heading2 size={15} />, run: () => formatHeading(editor, 'h2') },
+                  { id: 'h3', label: 'Heading 3', icon: <Heading3 size={15} />, run: () => formatHeading(editor, 'h3') },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={blockType === item.id ? 'se-menu-active' : ''}
+                  onClick={() => {
+                    item.run();
+                    setOpenMenu(null);
+                  }}
+                >
+                  <span className="se-menu-item-left">
+                    {item.icon} {item.label}
+                  </span>
+                  {blockType === item.id && <Check size={14} />}
+                </button>
+              ))}
+
+              <div className="se-menu-divider" />
+
+              {(
+                [
+                  {
+                    id: 'bullet',
+                    label: 'Bulleted List',
+                    icon: <List size={15} />,
+                    run: () => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined),
+                  },
+                  {
+                    id: 'number',
+                    label: 'Numbered List',
+                    icon: <ListOrdered size={15} />,
+                    run: () => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined),
+                  },
+                  {
+                    id: 'check',
+                    label: 'Checklist',
+                    icon: <CheckSquare size={15} />,
+                    run: () => editor.dispatchCommand(INSERT_CHECK_LIST_COMMAND, undefined),
+                  },
+                  { id: 'quote', label: 'Quote', icon: <Quote size={15} />, run: () => formatQuote(editor) },
+                  { id: 'code', label: 'Code Block', icon: <FileCode2 size={15} />, run: () => formatCodeBlock(editor, 'typescript') },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={blockType === item.id ? 'se-menu-active' : ''}
+                  onClick={() => {
+                    item.run();
+                    setOpenMenu(null);
+                  }}
+                >
+                  <span className="se-menu-item-left">
+                    {item.icon} {item.label}
+                  </span>
+                  {blockType === item.id && <Check size={14} />}
+                </button>
+              ))}
             </div>
           )}
         </div>
@@ -386,7 +486,7 @@ export function Toolbar({
           onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')}
           title="Bold (Cmd/Ctrl+B)"
         >
-          <Bold size={16} />
+          <Bold size={15} />
         </button>
         <button
           type="button"
@@ -395,7 +495,7 @@ export function Toolbar({
           onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')}
           title="Italic (Cmd/Ctrl+I)"
         >
-          <Italic size={16} />
+          <Italic size={15} />
         </button>
         <button
           type="button"
@@ -404,7 +504,7 @@ export function Toolbar({
           onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'underline')}
           title="Underline (Cmd/Ctrl+U)"
         >
-          <Underline size={16} />
+          <Underline size={15} />
         </button>
         <button
           type="button"
@@ -413,7 +513,7 @@ export function Toolbar({
           onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'strikethrough')}
           title="Strikethrough"
         >
-          <Strikethrough size={16} />
+          <Strikethrough size={15} />
         </button>
         <button
           type="button"
@@ -422,7 +522,7 @@ export function Toolbar({
           onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'code')}
           title="Inline Code"
         >
-          <Code size={16} />
+          <Code size={15} />
         </button>
         <button
           type="button"
@@ -431,107 +531,221 @@ export function Toolbar({
           onClick={handleToggleLink}
           title="Insert / Remove Link"
         >
-          <LinkIcon size={16} />
+          <LinkIcon size={15} />
         </button>
 
-        <span className="se-tb-sep" />
-
-        {/* Lists */}
-        <button
-          type="button"
-          className={`se-tb-btn ${blockType === 'bullet' ? 'active' : ''}`}
-          disabled={disabled}
-          onClick={() => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined)}
-          title="Bullet List"
-        >
-          <List size={16} />
-        </button>
-        <button
-          type="button"
-          className={`se-tb-btn ${blockType === 'number' ? 'active' : ''}`}
-          disabled={disabled}
-          onClick={() => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined)}
-          title="Numbered List"
-        >
-          <ListOrdered size={16} />
-        </button>
-        <button
-          type="button"
-          className={`se-tb-btn ${blockType === 'check' ? 'active' : ''}`}
-          disabled={disabled}
-          onClick={() => editor.dispatchCommand(INSERT_CHECK_LIST_COMMAND, undefined)}
-          title="Checklist"
-        >
-          <CheckSquare size={16} />
-        </button>
-
-        <span className="se-tb-sep" />
-
-        {/* Insert Super blocks menu */}
+        {/* Text & Highlight Color Picker */}
         <div className="se-dropdown-wrap">
           <button
             type="button"
             className="se-tb-btn se-tb-select"
             disabled={disabled}
-            onClick={(e) => openMenuAt(e.currentTarget, 'insert')}
+            onClick={(e) => toggleMenu(e.currentTarget, 'color')}
+            title="Text & highlight color"
+          >
+            <Baseline size={15} />
+            <ChevronDown size={12} />
+          </button>
+          {openMenu === 'color' && (
+            <div className="se-menu se-menu-colors" style={menuPos}>
+              <div className="se-menu-section-label">Text color</div>
+              <div className="se-color-row">
+                {TEXT_COLORS.map((c) => (
+                  <button
+                    key={c.label}
+                    type="button"
+                    className="se-swatch-btn"
+                    title={c.label}
+                    onClick={() => applyTextStyle({ color: c.value })}
+                  >
+                    <span
+                      className="se-swatch-letter"
+                      style={{ color: c.value || 'var(--sn-stylekit-foreground-color)' }}
+                    >
+                      A
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="se-menu-section-label">Highlight</div>
+              <div className="se-color-row">
+                {HIGHLIGHT_COLORS.map((c) => (
+                  <button
+                    key={c.label}
+                    type="button"
+                    className="se-swatch-btn"
+                    title={c.label}
+                    onClick={() => applyTextStyle({ 'background-color': c.value })}
+                  >
+                    <span
+                      className={`se-swatch ${!c.value ? 'se-swatch-none' : ''}`}
+                      style={{ backgroundColor: c.value || 'transparent' }}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <span className="se-tb-sep" />
+
+        {/* Alignment dropdown */}
+        <div className="se-dropdown-wrap">
+          <button
+            type="button"
+            className="se-tb-btn se-tb-select"
+            disabled={disabled}
+            onClick={(e) => toggleMenu(e.currentTarget, 'align')}
+            title="Alignment"
+          >
+            <AlignIcon size={15} />
+            <ChevronDown size={12} />
+          </button>
+          {openMenu === 'align' && (
+            <div className="se-menu" style={menuPos}>
+              {(
+                [
+                  { id: 'left', label: 'Left Align', icon: <AlignLeft size={15} /> },
+                  { id: 'center', label: 'Center Align', icon: <AlignCenter size={15} /> },
+                  { id: 'right', label: 'Right Align', icon: <AlignRight size={15} /> },
+                  { id: 'justify', label: 'Justify', icon: <AlignJustify size={15} /> },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={elementFormat === item.id ? 'se-menu-active' : ''}
+                  onClick={() => {
+                    editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, item.id);
+                    setOpenMenu(null);
+                  }}
+                >
+                  <span className="se-menu-item-left">
+                    {item.icon} {item.label}
+                  </span>
+                  {elementFormat === item.id && <Check size={14} />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Indent / Outdent */}
+        <button
+          type="button"
+          className="se-tb-btn"
+          disabled={disabled}
+          onClick={() => editor.dispatchCommand(OUTDENT_CONTENT_COMMAND, undefined)}
+          title="Outdent"
+        >
+          <IndentDecrease size={15} />
+        </button>
+        <button
+          type="button"
+          className="se-tb-btn"
+          disabled={disabled}
+          onClick={() => editor.dispatchCommand(INDENT_CONTENT_COMMAND, undefined)}
+          title="Indent"
+        >
+          <IndentIncrease size={15} />
+        </button>
+
+        <span className="se-tb-sep" />
+
+        {/* Insert menu with visual Notion-style table size picker */}
+        <div className="se-dropdown-wrap">
+          <button
+            type="button"
+            className="se-tb-btn se-tb-select"
+            disabled={disabled}
+            onClick={(e) => toggleMenu(e.currentTarget, 'insert')}
             title="Insert block"
           >
             <Plus size={15} />
-            <span>Insert</span>
+            <ChevronDown size={12} />
           </button>
-          {showInsertMenu && (
+          {openMenu === 'insert' && (
             <div className="se-menu se-menu-wide" style={menuPos}>
-              <button type="button" onClick={() => { insertSimpleTable(editor, 3, 3); setShowInsertMenu(false); }}>
-                <TableIcon size={15} /> Table (3×3)
-              </button>
-              <button type="button" onClick={() => { insertCollapsible(editor); setShowInsertMenu(false); }}>
+              <div className="se-menu-section-label">
+                <TableIcon size={12} /> Table ({gridHover.rows}×{gridHover.cols})
+              </div>
+              <div className="se-table-grid-picker" onMouseLeave={() => setGridHover({ rows: 3, cols: 3 })}>
+                {Array.from({ length: 6 }, (_, r) => (
+                  <div className="se-table-grid-row" key={r}>
+                    {Array.from({ length: 6 }, (_, c) => {
+                      const activeCell = r < gridHover.rows && c < gridHover.cols;
+                      return (
+                        <button
+                          key={c}
+                          type="button"
+                          className={`se-table-grid-cell ${activeCell ? 'active' : ''}`}
+                          onMouseEnter={() => setGridHover({ rows: r + 1, cols: c + 1 })}
+                          onClick={() => {
+                            insertSimpleTable(editor, r + 1, c + 1);
+                            setOpenMenu(null);
+                          }}
+                          aria-label={`Insert ${r + 1} by ${c + 1} table`}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+
+              <div className="se-menu-divider" />
+
+              <button type="button" onClick={() => { insertCollapsible(editor); setOpenMenu(null); }}>
                 <ChevronRightSquare size={15} /> Collapsible Toggle
               </button>
-              <button type="button" onClick={() => { insertCallout(editor, 'info'); setShowInsertMenu(false); }}>
+              <button type="button" onClick={() => { insertCallout(editor, 'info'); setOpenMenu(null); }}>
                 <Info size={15} /> Callout: Info
               </button>
-              <button type="button" onClick={() => { insertCallout(editor, 'tip'); setShowInsertMenu(false); }}>
+              <button type="button" onClick={() => { insertCallout(editor, 'tip'); setOpenMenu(null); }}>
                 <Lightbulb size={15} /> Callout: Tip
               </button>
-              <button type="button" onClick={() => { insertCallout(editor, 'warning'); setShowInsertMenu(false); }}>
+              <button type="button" onClick={() => { insertCallout(editor, 'warning'); setOpenMenu(null); }}>
                 <AlertTriangle size={15} /> Callout: Warning
               </button>
-              <button type="button" onClick={() => { insertCallout(editor, 'danger'); setShowInsertMenu(false); }}>
+              <button type="button" onClick={() => { insertCallout(editor, 'danger'); setOpenMenu(null); }}>
                 <ShieldAlert size={15} /> Callout: Caution
               </button>
-              <button type="button" onClick={() => { insertDivider(editor); setShowInsertMenu(false); }}>
+              <button type="button" onClick={() => { insertDivider(editor); setOpenMenu(null); }}>
                 <Minus size={15} /> Horizontal Divider
               </button>
-              <button type="button" onClick={() => { onOpenImageDialog(); setShowInsertMenu(false); }}>
+              <button type="button" onClick={() => { onOpenImageDialog(); setOpenMenu(null); }}>
                 <ImageIcon size={15} /> Image (Upload or URL)
               </button>
-              <button type="button" onClick={() => { insertDateText(editor, false); setShowInsertMenu(false); }}>
+              <button type="button" onClick={() => { insertDateText(editor, false); setOpenMenu(null); }}>
                 <Calendar size={15} /> Today’s Date
               </button>
-              <button type="button" onClick={() => { insertDateText(editor, true); setShowInsertMenu(false); }}>
+              <button type="button" onClick={() => { insertDateText(editor, true); setOpenMenu(null); }}>
                 <Clock size={15} /> Date & Time
               </button>
             </div>
           )}
         </div>
 
-        {/* Context: code block language & copy */}
+        {/* Context: code block language & copy (clean single-caret wrapper) */}
         {blockType === 'code' && (
           <>
             <span className="se-tb-sep" />
-            <select
-              className="se-tb-lang-select"
-              value={codeLanguage}
-              disabled={disabled}
-              onChange={(e) => handleCodeLanguageChange(e.target.value)}
-              aria-label="Code language"
-            >
-              {CODE_LANGUAGES.map((lang) => (
-                <option key={lang} value={lang}>
-                  {lang}
-                </option>
-              ))}
-            </select>
+            <div className="se-lang-wrap">
+              <select
+                className="se-tb-lang-select"
+                value={codeLanguage}
+                disabled={disabled}
+                onChange={(e) => handleCodeLanguageChange(e.target.value)}
+                aria-label="Code language"
+              >
+                {CODE_LANGUAGES.map((lang) => (
+                  <option key={lang} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={12} className="se-lang-chevron" />
+            </div>
             <button
               type="button"
               className="se-tb-btn"
@@ -543,41 +757,15 @@ export function Toolbar({
           </>
         )}
 
-        {/* Context: table actions */}
-        {inTable && !disabled && (
-          <>
-            <span className="se-tb-sep" />
-            <button type="button" className="se-tb-btn" onClick={() => handleTableOp('addRow')} title="Add row below">
-              <Rows2 size={15} />
-              <Plus size={11} />
-            </button>
-            <button type="button" className="se-tb-btn" onClick={() => handleTableOp('delRow')} title="Delete row">
-              <Rows2 size={15} />
-              <Minus size={11} />
-            </button>
-            <button type="button" className="se-tb-btn" onClick={() => handleTableOp('addCol')} title="Add column right">
-              <Columns2 size={15} />
-              <Plus size={11} />
-            </button>
-            <button type="button" className="se-tb-btn" onClick={() => handleTableOp('delCol')} title="Delete column">
-              <Columns2 size={15} />
-              <Minus size={11} />
-            </button>
-            <button type="button" className="se-tb-btn se-tb-danger" onClick={() => handleTableOp('deleteTable')} title="Delete table">
-              <Trash2 size={15} />
-            </button>
-          </>
-        )}
-
         <div className="se-toolbar-spacer" />
 
         <button
           type="button"
           className="se-tb-btn"
-          onClick={onToggleFind}
-          title="Find & Replace (Cmd/Ctrl+F)"
+          onClick={onToggleTheme}
+          title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         >
-          <Search size={16} />
+          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
         </button>
 
         {/* Export / Import menu */}
@@ -585,19 +773,19 @@ export function Toolbar({
           <button
             type="button"
             className="se-tb-btn"
-            onClick={(e) => openMenuAt(e.currentTarget, 'more', true)}
+            onClick={(e) => toggleMenu(e.currentTarget, 'more', true)}
             title="Import / Export"
           >
-            <Download size={16} />
+            <Download size={15} />
           </button>
-          {showMoreMenu && (
+          {openMenu === 'more' && (
             <div className="se-menu se-menu-right" style={menuPos}>
               <button
                 type="button"
                 onClick={() => {
                   const md = exportNoteAsMarkdown(editor);
                   downloadFile('note.md', md, 'text/markdown;charset=utf-8');
-                  setShowMoreMenu(false);
+                  setOpenMenu(null);
                 }}
               >
                 <Download size={15} /> Export Markdown (.md)
@@ -607,7 +795,7 @@ export function Toolbar({
                 onClick={() => {
                   const html = exportNoteAsHtml(editor);
                   downloadFile('note.html', html, 'text/html;charset=utf-8');
-                  setShowMoreMenu(false);
+                  setOpenMenu(null);
                 }}
               >
                 <Download size={15} /> Export HTML (.html)
@@ -616,7 +804,7 @@ export function Toolbar({
                 type="button"
                 onClick={() => {
                   window.print();
-                  setShowMoreMenu(false);
+                  setOpenMenu(null);
                 }}
               >
                 <Printer size={15} /> Print / Save as PDF
@@ -626,7 +814,7 @@ export function Toolbar({
                   type="button"
                   onClick={() => {
                     importInputRef.current?.click();
-                    setShowMoreMenu(false);
+                    setOpenMenu(null);
                   }}
                 >
                   <Upload size={15} /> Import Markdown (.md)

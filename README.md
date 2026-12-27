@@ -11,16 +11,18 @@ Open-source custom plugins for [Standard Notes](https://standardnotes.com/) buil
 [![Super Editor live preview](docs/super-editor-preview.png)](https://aargon007.github.io/standard-notes-plugins/super-editor/)
 
 A fast, lightweight block editor designed to bring rich Super Note workflows to Standard Notes:
-- **Rich Text & Blocks:** Headings (H1–H3), Paragraph, Quote, Horizontal Divider, Bold / Italic / Underline / Strikethrough / Inline Code / Links
+- **Rich Text & Blocks:** Headings (H1–H3), Paragraph, Quote, Horizontal Divider, Bold / Italic / Underline / Strikethrough / Inline Code / Links, **Text & Highlight Colors**, **Alignment**, and **Indent / Outdent**
+- **Outline Sidebar:** Live collapsible Table of Contents generated from H1–H3 headings with click-to-jump highlight
 - **Lists & Checklists:** Bullet, Numbered, and interactive nested Checklists
 - **Slash Commands (`/`):** Keyboard-navigable menu for inserting any block quickly
 - **Markdown Live Shortcuts:** `# `, `## `, `- `, `1. `, `[] `, `> `, ```` ``` ````, `---`, `**bold**`, `*italic*`, `` `code` ``
 - **Code Blocks:** Syntax highlighting via Prism with language selector & copy button
-- **Tables:** Insert 3×3 grid, add/remove rows & columns, delete table
+- **Notion-Style Tables:** Visual 6×6 grid picker, edge `+ New row` / `+` column buttons, per-cell action menu (insert above/below/left/right, toggle header row/column, cell color tints, clear cell, delete row/column/table), drag-to-resize columns, horizontal scroll, and `Tab` in the last cell to append a row
 - **Collapsible Toggle Sections:** Expandable nested sections with persisted open/closed state (still inspectable when note is locked!)
 - **Callouts:** Info, Tip, Warning, and Caution boxes
 - **Images:** External HTTPS URLs **and** drag-drop/paste/upload inline images with automatic client-side Canvas compression (WebP/JPEG, max 1280px, ≤ 180 KB target + size warning for large payloads)
 - **Find & Replace (`Cmd/Ctrl+F`):** Inline search with match counter, case sensitivity, Replace & Replace All
+- **Light / Dark Theme Toggle:** Consistent indigo-dark & crisp light purple-accent palette with hidden scrollbars across Desktop, Web, and Mobile
 - **Import / Export:** Export `.md`, standalone `.html`, Print/PDF, and import `.md`
 - **Safe Plain Text Migration:** Existing free Plain Text notes open cleanly without losing content; saves use a versioned JSON envelope (`custom-super-editor` v1) with clean plain-text `snApi.preview` generation
 

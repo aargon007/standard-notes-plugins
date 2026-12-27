@@ -26,7 +26,9 @@ import { DevHostBar } from './ui/DevHostBar.tsx';
 import { FindReplaceBar } from './ui/FindReplaceBar.tsx';
 import { FloatingToolbar } from './ui/FloatingToolbar.tsx';
 import { ImageDialog } from './ui/ImageDialog.tsx';
+import { OutlineSidebar } from './ui/OutlineSidebar.tsx';
 import { SlashCommandMenu } from './ui/SlashCommandMenu.tsx';
+import { TableActionMenu } from './ui/TableActionMenu.tsx';
 import { Toolbar } from './ui/Toolbar.tsx';
 
 export function App() {
@@ -36,6 +38,7 @@ export function App() {
     window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
   );
   const [mobilePreview, setMobilePreview] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
   const [status, setStatus] = useState<{ text: string; tone: 'info' | 'warning' | 'error' } | null>(
@@ -106,6 +109,10 @@ export function App() {
         <div className="se-shell">
           <Toolbar
             disabled={snapshot.locked}
+            theme={theme}
+            outlineOpen={outlineOpen}
+            onToggleOutline={() => setOutlineOpen((v) => !v)}
+            onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
             onOpenImageDialog={() => setImageDialogOpen(true)}
             onToggleFind={() => setFindOpen((v) => !v)}
             onStatus={setStatus}
@@ -132,25 +139,28 @@ export function App() {
             </div>
           )}
 
-          <main className="se-editor-scroll">
-            <div className="se-editor-surface">
-              <RichTextPlugin
-                contentEditable={
-                  <ContentEditable
-                    className="se-content-editable"
-                    spellCheck={snapshot.spellcheck}
-                    aria-label="Note content"
-                  />
-                }
-                placeholder={
-                  <div className="se-placeholder">
-                    Start typing, or press <strong>/</strong> for blocks…
-                  </div>
-                }
-                ErrorBoundary={LexicalErrorBoundary}
-              />
-            </div>
-          </main>
+          <div className="se-body-layout">
+            <OutlineSidebar open={outlineOpen} onClose={() => setOutlineOpen(false)} />
+            <main className="se-editor-scroll">
+              <div className="se-editor-surface">
+                <RichTextPlugin
+                  contentEditable={
+                    <ContentEditable
+                      className="se-content-editable"
+                      spellCheck={snapshot.spellcheck}
+                      aria-label="Note content"
+                    />
+                  }
+                  placeholder={
+                    <div className="se-placeholder">
+                      Start typing, or press <strong>/</strong> for blocks…
+                    </div>
+                  }
+                  ErrorBoundary={LexicalErrorBoundary}
+                />
+              </div>
+            </main>
+          </div>
 
           <footer className="se-footer">
             <span>
@@ -166,7 +176,12 @@ export function App() {
           <TabIndentationPlugin />
           <LinkPlugin />
           <HorizontalRulePlugin />
-          <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} />
+          <TablePlugin
+            hasCellMerge={false}
+            hasCellBackgroundColor={true}
+            hasHorizontalScroll={true}
+          />
+          <TableActionMenu disabled={snapshot.locked} />
           <MarkdownShortcutPlugin transformers={SUPER_MARKDOWN_TRANSFORMERS} />
           <CodeHighlightPlugin />
           <CollapsiblePlugin />

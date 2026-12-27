@@ -1,6 +1,6 @@
 @import 'sn-extension-api/dist/sn.min.css';
 
-/* Standard Notes theme variable defaults with native --sn-stylekit-* inheritance */
+/* Self-contained theme palette (indigo-dark & crisp light with purple accent) */
 :root {
   --sn-stylekit-font-sans-serif: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto,
     Helvetica, Arial, sans-serif;
@@ -8,29 +8,36 @@
     monospace;
 
   --sn-stylekit-background-color: #ffffff;
-  --sn-stylekit-contrast-background-color: #f4f5f7;
-  --sn-stylekit-secondary-background-color: #f9fafb;
-  --sn-stylekit-secondary-contrast-background-color: #e8eaef;
+  --sn-stylekit-contrast-background-color: #f3f1f8;
+  --sn-stylekit-secondary-background-color: #f8f7fc;
+  --sn-stylekit-secondary-contrast-background-color: #e9e5f5;
 
-  --sn-stylekit-foreground-color: #1c1f24;
-  --sn-stylekit-contrast-foreground-color: #2f343d;
-  --sn-stylekit-secondary-foreground-color: #5b6270;
+  --sn-stylekit-foreground-color: #1c1a24;
+  --sn-stylekit-contrast-foreground-color: #2f2b3d;
+  --sn-stylekit-secondary-foreground-color: #666078;
 
-  --sn-stylekit-border-color: #dfe2e8;
-  --sn-stylekit-contrast-border-color: #cfd4dd;
+  --sn-stylekit-border-color: #e4e1ee;
+  --sn-stylekit-contrast-border-color: #d2cde2;
 
-  --sn-stylekit-info-color: #086dd6;
+  --sn-stylekit-info-color: #7c5cff;
   --sn-stylekit-info-contrast-color: #ffffff;
-  --sn-stylekit-info-backdrop-color: rgba(8, 109, 214, 0.12);
+  --sn-stylekit-info-backdrop-color: rgba(124, 92, 255, 0.14);
 
-  --sn-stylekit-success-color: #1f8a4c;
-  --sn-stylekit-success-backdrop-color: rgba(31, 138, 76, 0.12);
+  --sn-stylekit-success-color: #1f8a5b;
+  --sn-stylekit-success-backdrop-color: rgba(31, 138, 91, 0.12);
 
   --sn-stylekit-warning-color: #b7791f;
   --sn-stylekit-warning-backdrop-color: rgba(183, 121, 31, 0.14);
 
-  --sn-stylekit-danger-color: #c53030;
-  --sn-stylekit-danger-backdrop-color: rgba(197, 48, 48, 0.12);
+  --sn-stylekit-danger-color: #d03848;
+  --sn-stylekit-danger-backdrop-color: rgba(208, 56, 72, 0.12);
+
+  --se-chip-bg: #ece8f7;
+  --se-chip-border: #d8d1eb;
+  --se-chip-fg: #5b3fd6;
+  --se-table-hover: rgba(124, 92, 255, 0.05);
+  --se-table-header-bg: #f3f1f8;
+  --se-menu-shadow: 0 12px 36px rgba(24, 18, 44, 0.16);
 
   --sn-stylekit-editor-font-family: var(--sn-stylekit-font-sans-serif);
   --sn-stylekit-editor-font-size: 15px;
@@ -38,21 +45,21 @@
 }
 
 [data-sn-theme='dark'] {
-  --sn-stylekit-background-color: #16191d;
-  --sn-stylekit-contrast-background-color: #1f242b;
-  --sn-stylekit-secondary-background-color: #1b2026;
-  --sn-stylekit-secondary-contrast-background-color: #29303a;
+  --sn-stylekit-background-color: #1a1921;
+  --sn-stylekit-contrast-background-color: #252330;
+  --sn-stylekit-secondary-background-color: #201e29;
+  --sn-stylekit-secondary-contrast-background-color: #302d3e;
 
-  --sn-stylekit-foreground-color: #eef1f5;
-  --sn-stylekit-contrast-foreground-color: #d6dce5;
-  --sn-stylekit-secondary-foreground-color: #9aa4b2;
+  --sn-stylekit-foreground-color: #f0eff6;
+  --sn-stylekit-contrast-foreground-color: #dedce8;
+  --sn-stylekit-secondary-foreground-color: #9e99b0;
 
-  --sn-stylekit-border-color: #2f3640;
-  --sn-stylekit-contrast-border-color: #3d4654;
+  --sn-stylekit-border-color: #312e3f;
+  --sn-stylekit-contrast-border-color: #423e55;
 
-  --sn-stylekit-info-color: #5ea1ff;
-  --sn-stylekit-info-contrast-color: #0e141b;
-  --sn-stylekit-info-backdrop-color: rgba(94, 161, 255, 0.15);
+  --sn-stylekit-info-color: #8b66ff;
+  --sn-stylekit-info-contrast-color: #ffffff;
+  --sn-stylekit-info-backdrop-color: rgba(139, 102, 255, 0.18);
 
   --sn-stylekit-success-color: #4cc38a;
   --sn-stylekit-success-backdrop-color: rgba(76, 195, 138, 0.14);
@@ -60,6 +67,13 @@
   --sn-stylekit-warning-color: #f0b44c;
   --sn-stylekit-warning-backdrop-color: rgba(240, 180, 76, 0.14);
 
-  --sn-stylekit-danger-color: #f27474;
-  --sn-stylekit-danger-backdrop-color: rgba(242, 116, 116, 0.14);
+  --sn-stylekit-danger-color: #f2747c;
+  --sn-stylekit-danger-backdrop-color: rgba(242, 116, 124, 0.14);
+
+  --se-chip-bg: #322d46;
+  --se-chip-border: #484066;
+  --se-chip-fg: #c7b5ff;
+  --se-table-hover: rgba(139, 102, 255, 0.08);
+  --se-table-header-bg: #242130;
+  --se-menu-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
 }
