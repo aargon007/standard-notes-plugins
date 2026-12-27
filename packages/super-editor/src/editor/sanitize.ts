@@ -48,3 +48,35 @@ export function sanitizeImageSrc(raw: string): string | null {
     return null;
   }
 }
+
+export function deriveLinkMeta(rawUrl: string): { domain: string; title: string } {
+  const safe = sanitizeLinkUrl(rawUrl);
+  if (!safe || safe.startsWith('#')) {
+    return { domain: 'anchor', title: rawUrl.trim() || 'Section link' };
+  }
+  if (safe.startsWith('mailto:')) {
+    const addr = safe.slice('mailto:'.length);
+    return { domain: 'email', title: addr };
+  }
+  try {
+    const parsed = new URL(safe);
+    const domain = parsed.hostname.replace(/^www\./i, '');
+    const pathParts = parsed.pathname.split('/').filter(Boolean);
+    if (pathParts.length === 0) {
+      return { domain, title: domain };
+    }
+    const last = decodeURIComponent(pathParts[pathParts.length - 1])
+      .replace(/\.html?$/i, '')
+      .replace(/[-_]+/g, ' ')
+      .trim();
+    const title =
+      pathParts.length >= 2 && domain === 'github.com'
+        ? `${pathParts[0]}/${pathParts[1]}`
+        : last
+          ? last.charAt(0).toUpperCase() + last.slice(1)
+          : domain;
+    return { domain, title };
+  } catch {
+    return { domain: 'link', title: safe };
+  }
+}

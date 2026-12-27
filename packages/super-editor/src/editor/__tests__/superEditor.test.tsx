@@ -1,16 +1,20 @@
 import { registerCodeHighlighting } from '@lexical/code-prism';
-import { createEditor } from 'lexical';
+import { $createTableNodeWithDimensions, TableNode } from '@lexical/table';
+import { $getRoot, createEditor } from 'lexical';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { App } from '../../App.tsx';
 import { $buildStarterNote, EDITOR_NODES } from '../editorCommands.ts';
+import { exportNoteAsHtml, exportNoteAsMarkdown } from '../exporters.ts';
+import { $createLinkBookmarkNode, $createLinkMentionNode } from '../nodes/LinkCardNodes.tsx';
 import {
   estimateDataUrlBytes,
   fitWithinBounds,
   formatBytes,
 } from '../imageCompression.ts';
 import {
+  deriveLinkMeta,
   isSafeLinkUrl,
   normalizePromptLinkUrl,
   sanitizeImageSrc,
@@ -170,6 +174,21 @@ describe('URL sanitization', () => {
     expect(sanitizeImageSrc('data:text/html;base64,PHNjcmlwdD4=')).toBeNull();
     expect(sanitizeImageSrc('javascript:alert(1)')).toBeNull();
   });
+
+  it('derives clean local metadata for mention and preview cards', () => {
+    expect(deriveLinkMeta('https://github.com/standardnotes/plugins')).toEqual({
+      domain: 'github.com',
+      title: 'standardnotes/plugins',
+    });
+    expect(deriveLinkMeta('https://www.example.com/docs/getting-started.html')).toEqual({
+      domain: 'example.com',
+      title: 'Getting started',
+    });
+    expect(deriveLinkMeta('mailto:hi@example.com')).toEqual({
+      domain: 'email',
+      title: 'hi@example.com',
+    });
+  });
 });
 
 describe('Full App regression (no hang on Starter, Empty, Table, or Insert Link)', () => {
@@ -235,9 +254,132 @@ describe('Full App regression (no hang on Starter, Empty, Table, or Insert Link)
 
     expect(container.querySelector('a[href="https://example.com"]')?.textContent).toBe('Example');
 
+    // Insert Mention link
+    await act(async () => {
+      (container.querySelector('button[title*="Insert / Edit Link"]') as HTMLButtonElement).click();
+    });
+    const mentionTab = Array.from(container.querySelectorAll('.se-link-mode-tabs button')).find((b) =>
+      b.textContent?.includes('Mention'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      mentionTab.click();
+    });
+    const urlInput2 = container.querySelector('input[placeholder="https://example.com"]') as HTMLInputElement;
+    await act(async () => {
+      setVal(urlInput2, 'https://github.com/standardnotes/plugins');
+    });
+    await act(async () => {
+      (container.querySelector('form button[type="submit"]') as HTMLButtonElement).click();
+    });
+    expect(container.querySelector('.se-link-mention')?.textContent).toContain('github.com');
+
+    // Insert Preview card
+    await act(async () => {
+      (container.querySelector('button[title*="Insert / Edit Link"]') as HTMLButtonElement).click();
+    });
+    const previewTab = Array.from(container.querySelectorAll('.se-link-mode-tabs button')).find((b) =>
+      b.textContent?.includes('Preview'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      previewTab.click();
+    });
+    const urlInput3 = container.querySelector('input[placeholder="https://example.com"]') as HTMLInputElement;
+    await act(async () => {
+      setVal(urlInput3, 'https://standardnotes.com/features');
+    });
+    await act(async () => {
+      (container.querySelector('form button[type="submit"]') as HTMLButtonElement).click();
+    });
+    expect(container.querySelector('.se-link-card')).not.toBeNull();
+
+    // Outline, Find & Replace, Locked mode, and Theme toggle smoke checks
+    await act(async () => {
+      (container.querySelector('button[title="Toggle Outline / Table of Contents"]') as HTMLButtonElement).click();
+    });
+    expect(container.querySelector('.se-outline')).not.toBeNull();
+
+    await act(async () => {
+      (container.querySelector('button[title*="Find & Replace"]') as HTMLButtonElement).click();
+    });
+    expect(container.querySelector('.se-find-bar')).not.toBeNull();
+
+    await act(async () => {
+      findBtn('Unlocked').click();
+    });
+    expect(container.querySelector('.se-banner-locked')).not.toBeNull();
+
     await act(async () => {
       root.unmount();
     });
     container.remove();
   }, 5000);
+
+  it('round-trips Lexical 0.54 table colWidths, link cards, and exports safe HTML/Markdown', () => {
+    const editor = createEditor({
+      namespace: 'ExportRegression',
+      nodes: EDITOR_NODES,
+      onError: (err) => {
+        throw err;
+      },
+    });
+    const unregister = registerCodeHighlighting(editor);
+    editor.update(
+      () => {
+        $buildStarterNote();
+        const root = $getRoot();
+        const table = $createTableNodeWithDimensions(2, 2);
+        table.setColWidths([260, 420]);
+        root.append(table);
+        root.append($createLinkBookmarkNode({ url: 'https://example.com', title: 'Example Card', description: 'Saved preview' }));
+        const p = root.getLastChild();
+        void p;
+        const mention = $createLinkMentionNode({ url: 'https://github.com/standardnotes/plugins', title: 'SN Plugins' });
+        const last = root.getFirstChild();
+        if (last && 'append' in last && typeof last.append === 'function') {
+          last.append(mention);
+        }
+      },
+      { discrete: true },
+    );
+
+    const serialized = serializeToEnvelope(
+      editor.getEditorState().toJSON() as unknown as Record<string, unknown>,
+    );
+    const parsed = parseIncomingNote(serialized);
+    expect(parsed.kind).toBe('envelope');
+
+    // Re-parse into fresh editor and verify colWidths + custom link nodes survive
+    const editor2 = createEditor({
+      namespace: 'ExportRegression2',
+      nodes: EDITOR_NODES,
+      onError: (err) => {
+        throw err;
+      },
+    });
+    if (parsed.kind === 'envelope') {
+      const next = editor2.parseEditorState(JSON.stringify(parsed.envelope.lexicalState));
+      editor2.setEditorState(next);
+    }
+    editor2.getEditorState().read(() => {
+      const tables = $getRoot().getChildren().filter((n) => n instanceof TableNode) as TableNode[];
+      expect(tables[tables.length - 1].getColWidths()).toEqual([260, 420]);
+    });
+
+    const preview = extractPreviewFromRawNote(serialized, 1500);
+    expect(preview).toContain('SN Plugins');
+    expect(preview).toContain('Example Card');
+
+    const md = exportNoteAsMarkdown(editor2);
+    expect(md).toContain('# Welcome to Super Editor');
+    expect(md).toContain('Install custom plugin via ext.json');
+
+    const html = exportNoteAsHtml(editor2, 'Test <Export>');
+    expect(html).toContain('Content-Security-Policy');
+    expect(html).not.toContain('script-src');
+    expect(html).toContain('Test &lt;Export&gt;');
+    expect(html).toContain('Example Card');
+    expect(html).toContain('SN Plugins');
+
+    unregister();
+  });
 });

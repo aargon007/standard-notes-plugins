@@ -68,6 +68,15 @@ function collectNodeText(node: unknown, parts: string[]): void {
   if (!isRecord(node)) return;
 
   const type = node.type;
+  if (type === 'link-mention' || type === 'link-bookmark') {
+    const label =
+      (typeof node.title === 'string' && node.title.trim()) ||
+      (typeof node.url === 'string' && node.url.trim()) ||
+      'Link';
+    parts.push(`${label} `);
+    return;
+  }
+
   if (type === 'image') {
     const alt = typeof node.alt === 'string' && node.alt.trim() ? node.alt.trim() : '';
     const caption = typeof node.caption === 'string' && node.caption.trim() ? node.caption.trim() : '';

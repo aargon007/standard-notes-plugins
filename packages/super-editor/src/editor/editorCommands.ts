@@ -61,6 +61,10 @@ import {
   $createImageNode,
   ImageNode,
 } from './nodes/ImageNode.tsx';
+import {
+  LinkBookmarkNode,
+  LinkMentionNode,
+} from './nodes/LinkCardNodes.tsx';
 import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
 
 export const EDITOR_NODES = [
@@ -81,6 +85,8 @@ export const EDITOR_NODES = [
   CollapsibleTitleNode,
   CollapsibleContentNode,
   ImageNode,
+  LinkMentionNode,
+  LinkBookmarkNode,
 ];
 
 export const INSERT_CALLOUT_COMMAND: LexicalCommand<CalloutVariant> = createCommand(

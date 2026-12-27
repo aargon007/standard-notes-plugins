@@ -19,6 +19,7 @@ import { editorTheme } from './editor/editorTheme.ts';
 import { formatBytes } from './editor/imageCompression.ts';
 import { SUPER_MARKDOWN_TRANSFORMERS } from './editor/markdownTransformers.ts';
 import { isSafeLinkUrl } from './editor/sanitize.ts';
+import { registerLinkEditHandler } from './editor/nodes/LinkCardNodes.tsx';
 import { CodeHighlightPlugin } from './editor/plugins/CodeHighlightPlugin.tsx';
 import { AutoLinkPlugin } from './editor/plugins/AutoLinkPlugin.tsx';
 import { CollapsiblePlugin } from './editor/plugins/CollapsiblePlugin.tsx';
@@ -90,6 +91,13 @@ export function App() {
     setLinkDialogTarget(target);
     setLinkDialogOpen(true);
   }, []);
+
+  useEffect(() => {
+    registerLinkEditHandler((payload) => {
+      openLinkDialog(payload);
+    });
+    return () => registerLinkEditHandler(null);
+  }, [openLinkDialog]);
 
   const openNewLinkDialog = useCallback(() => {
     setLinkDialogTarget(null);

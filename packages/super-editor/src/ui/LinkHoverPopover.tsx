@@ -1,8 +1,17 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isAutoLinkNode, $isLinkNode } from '@lexical/link';
-import { $getNearestNodeFromDOMNode, $getNodeByKey, type NodeKey } from 'lexical';
-import { Check, Copy, ExternalLink, Pencil, Unlink } from 'lucide-react';
+import {
+  $createParagraphNode,
+  $getNearestNodeFromDOMNode,
+  $getNodeByKey,
+  type NodeKey,
+} from 'lexical';
+import { Bookmark, Check, Copy, ExternalLink, Globe, Pencil, Unlink } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import {
+  $createLinkBookmarkNode,
+  $createLinkMentionNode,
+} from '../editor/nodes/LinkCardNodes.tsx';
 import { sanitizeLinkUrl } from '../editor/sanitize.ts';
 import type { LinkDialogTarget } from './LinkDialog.tsx';
 
@@ -48,6 +57,8 @@ export function LinkHoverPopover({
     if (!rootEl) return;
 
     const showForAnchor = (anchor: HTMLAnchorElement) => {
+      // Skip links that belong to LinkMention / LinkBookmark cards (they have their own inline actions)
+      if (anchor.closest('.se-link-mention-wrap, .se-link-card')) return;
       cancelHide();
       let found: HoveredLink | null = null;
       editor.getEditorState().read(() => {
@@ -65,7 +76,7 @@ export function LinkHoverPopover({
           rect.bottom + 54 <= window.innerHeight
             ? rect.bottom + 6
             : Math.max(8, rect.top - 44);
-        const left = Math.max(8, Math.min(rect.left, window.innerWidth - 310));
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - 360));
         found = {
           nodeKey: linkNode.getKey(),
           url: safeUrl,
@@ -98,9 +109,7 @@ export function LinkHoverPopover({
       }
     };
 
-    const onScroll = () => {
-      setHovered(null);
-    };
+    const onScroll = () => setHovered(null);
 
     rootEl.addEventListener('mouseover', onMouseOver);
     rootEl.addEventListener('mouseout', onMouseOut);
@@ -121,8 +130,46 @@ export function LinkHoverPopover({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Ignore clipboard failures in restricted frames
+      // Ignore clipboard failures
     }
+  };
+
+  const convertToMention = () => {
+    const { nodeKey, url, text } = hovered;
+    editor.update(() => {
+      const node = $getNodeByKey(nodeKey);
+      if (node && ($isLinkNode(node) || $isAutoLinkNode(node))) {
+        const mention = $createLinkMentionNode({ url, title: text });
+        node.replace(mention);
+        mention.selectNext();
+      }
+    });
+    setHovered(null);
+  };
+
+  const convertToPreview = () => {
+    const { nodeKey, url, text } = hovered;
+    editor.update(() => {
+      const node = $getNodeByKey(nodeKey);
+      if (!node || (!$isLinkNode(node) && !$isAutoLinkNode(node))) return;
+      const card = $createLinkBookmarkNode({ url, title: text, description: '' });
+      const parent = node.getParent();
+      if (parent && parent.getType() === 'paragraph' && parent.getChildrenSize() === 1) {
+        parent.replace(card);
+      } else {
+        const top = node.getTopLevelElement();
+        if (top && top.getType() !== 'root') {
+          top.insertAfter(card);
+          node.remove();
+        } else {
+          node.replace(card);
+        }
+      }
+      const after = $createParagraphNode();
+      card.insertAfter(after);
+      after.selectStart();
+    });
+    setHovered(null);
   };
 
   const handleUnlink = () => {
@@ -140,7 +187,7 @@ export function LinkHoverPopover({
   };
 
   const displayUrl =
-    hovered.url.length > 36 ? `${hovered.url.slice(0, 35)}…` : hovered.url;
+    hovered.url.length > 32 ? `${hovered.url.slice(0, 31)}…` : hovered.url;
 
   return (
     <div
@@ -165,26 +212,35 @@ export function LinkHoverPopover({
       <button type="button" onClick={() => void handleCopy()} title="Copy link">
         {copied ? <Check size={13} /> : <Copy size={13} />}
       </button>
-      {!disabled && !hovered.isAutoLink && (
-        <button
-          type="button"
-          onClick={() => {
-            onEdit({
-              nodeKey: hovered.nodeKey,
-              initialUrl: hovered.url,
-              initialText: hovered.text,
-            });
-            setHovered(null);
-          }}
-          title="Edit link"
-        >
-          <Pencil size={13} />
-        </button>
-      )}
-      {!disabled && !hovered.isAutoLink && (
-        <button type="button" onClick={handleUnlink} title="Remove link">
-          <Unlink size={13} />
-        </button>
+      {!disabled && (
+        <>
+          <button type="button" onClick={convertToMention} title="Show as mention chip">
+            <Globe size={13} />
+          </button>
+          <button type="button" onClick={convertToPreview} title="Show as preview card">
+            <Bookmark size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onEdit({
+                nodeKey: hovered.nodeKey,
+                initialUrl: hovered.url,
+                initialText: hovered.text,
+                initialMode: 'plain',
+              });
+              setHovered(null);
+            }}
+            title="Edit link"
+          >
+            <Pencil size={13} />
+          </button>
+          {!hovered.isAutoLink && (
+            <button type="button" onClick={handleUnlink} title="Remove link">
+              <Unlink size={13} />
+            </button>
+          )}
+        </>
       )}
     </div>
   );

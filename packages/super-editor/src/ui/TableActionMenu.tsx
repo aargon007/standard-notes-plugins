@@ -15,7 +15,6 @@ import {
 } from '@lexical/table';
 import {
   $createParagraphNode,
-  $getNearestNodeFromDOMNode,
   $getNodeByKey,
   $getSelection,
   $isRangeSelection,
@@ -47,6 +46,8 @@ const CELL_COLORS = [
   { label: 'Red', value: 'rgba(242, 116, 124, 0.22)', swatch: '#f2747c' },
 ] as const;
 
+const MIN_COL_WIDTH = 64;
+
 interface ActiveTableRect {
   tableKey: NodeKey;
   cellKey: NodeKey;
@@ -58,24 +59,26 @@ interface ActiveTableRect {
   cellRight: number;
   rowCount: number;
   colCount: number;
+  dividerXs: number[];
 }
-
-interface ResizeHandleState {
-  x: number;
-  top: number;
-  height: number;
-  dragging: boolean;
-}
-
-const MIN_COL_WIDTH = 64;
 
 export function TableActionMenu({ disabled }: { disabled: boolean }) {
   const [editor] = useLexicalComposerContext();
   const [active, setActive] = useState<ActiveTableRect | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-  const [resizeHandle, setResizeHandle] = useState<ResizeHandleState | null>(null);
+  const [draggingIdx, setDraggingIdx] = useState<number | null>(null);
+  const [dragGuideX, setDragGuideX] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    tableKey: NodeKey;
+    tableEl: HTMLTableElement;
+    tableRect: DOMRect;
+    colIndex: number;
+    startX: number;
+    startWidths: number[];
+    currentWidths: number[];
+  } | null>(null);
 
   const measureActive = useCallback(() => {
     if (disabled) {
@@ -98,7 +101,7 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
 
       const tableNode = $getTableNodeFromLexicalNodeOrThrow(cellNode);
       const rawTableEl = editor.getElementByKey(tableNode.getKey());
-      const tableEl = rawTableEl?.querySelector('table') ?? rawTableEl;
+      const tableEl = (rawTableEl?.querySelector('table') ?? rawTableEl) as HTMLTableElement | null;
       const cellEl = editor.getElementByKey(cellNode.getKey());
       if (!tableEl || !cellEl) {
         setActive(null);
@@ -108,6 +111,13 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
       const tableRect = tableEl.getBoundingClientRect();
       const cellRect = cellEl.getBoundingClientRect();
       const rows = tableNode.getChildren().filter($isTableRowNode);
+      const firstDomRow = tableEl.rows?.[0];
+      const dividerXs: number[] = [];
+      if (firstDomRow && firstDomRow.cells.length > 1) {
+        for (let i = 0; i < firstDomRow.cells.length - 1; i += 1) {
+          dividerXs.push(Math.round(firstDomRow.cells[i].getBoundingClientRect().right));
+        }
+      }
       const firstRow = rows[0];
       const colCount = firstRow ? firstRow.getChildren().filter($isTableCellNode).length : 0;
 
@@ -122,7 +132,9 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
         cellRight: Math.round(cellRect.right),
         rowCount: rows.length,
         colCount,
+        dividerXs,
       };
+
       setActive((prev) =>
         prev &&
         prev.tableKey === nextActive.tableKey &&
@@ -134,21 +146,23 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
         prev.cellTop === nextActive.cellTop &&
         prev.cellRight === nextActive.cellRight &&
         prev.rowCount === nextActive.rowCount &&
-        prev.colCount === nextActive.colCount
+        prev.colCount === nextActive.colCount &&
+        prev.dividerXs.length === nextActive.dividerXs.length &&
+        prev.dividerXs.every((x, i) => x === nextActive.dividerXs[i])
           ? prev
           : nextActive,
       );
     });
   }, [disabled, editor]);
 
-  // Update floating handle positions on editor updates, scroll, and resize
+  // Keep handles aligned on editor updates, scroll, and resize
   useEffect(() => {
     if (disabled) return;
     const unregister = editor.registerUpdateListener(() => {
-      measureActive();
+      if (!dragRef.current) measureActive();
     });
     const onScrollOrResize = () => {
-      measureActive();
+      if (!dragRef.current) measureActive();
       setMenuOpen(false);
     };
     window.addEventListener('scroll', onScrollOrResize, true);
@@ -160,7 +174,7 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
     };
   }, [disabled, editor, measureActive]);
 
-  // Close menu when clicking outside
+  // Close cell menu when clicking outside
   useEffect(() => {
     if (!menuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
@@ -172,7 +186,7 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [menuOpen]);
 
-  // Notion-like behavior: pressing Tab in the very last cell appends a new row automatically
+  // Notion-like: pressing Tab in the very last cell appends a new row automatically
   useEffect(() => {
     if (disabled) return;
     return editor.registerCommand(
@@ -188,17 +202,14 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
         const table = row.getParent();
         if (!$isTableNode(table)) return false;
 
-        const isLastCellInRow = cell.getNextSibling() === null;
-        const isLastRow = row.getNextSibling() === null;
-        if (isLastCellInRow && isLastRow) {
+        if (cell.getNextSibling() === null && row.getNextSibling() === null) {
           event.preventDefault();
           $insertTableRow__EXPERIMENTAL(true);
           const newLastRow = table.getLastChild();
           if ($isTableRowNode(newLastRow)) {
             const firstCell = newLastRow.getFirstChild();
             if ($isTableCellNode(firstCell)) {
-              const p = firstCell.getFirstChild();
-              p?.selectStart();
+              firstCell.getFirstChild()?.selectStart();
             }
           }
           return true;
@@ -209,214 +220,117 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
     );
   }, [disabled, editor]);
 
-  // Notion-style column width resizing:
-  // - Hovering near any interior column border highlights a full-height purple divider
-  // - Dragging adjusts adjacent columns proportionally (outer table width stays fixed at 100%)
-  // - Double-clicking a divider resets all columns to equal width
-  useEffect(() => {
-    if (disabled) return;
-    const rootEl = editor.getRootElement();
-    if (!rootEl) return;
-
-    let drag: {
-      tableKey: NodeKey;
-      tableEl: HTMLTableElement;
-      tableRect: DOMRect;
-      colIndex: number;
-      startX: number;
-      startWidths: number[];
-      currentWidths: number[];
-    } | null = null;
-
-    const findDividerHit = (clientX: number, clientY: number) => {
-      const target = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
-      const cellEl = target?.closest('td, th') as HTMLTableCellElement | null;
-      if (!cellEl || !rootEl.contains(cellEl)) return null;
-      const tableEl = cellEl.closest('table') as HTMLTableElement | null;
-      if (!tableEl) return null;
-
-      const row = tableEl.rows[0];
-      if (!row || row.cells.length < 2) return null;
-
-      const tableRect = tableEl.getBoundingClientRect();
-      if (clientY < tableRect.top - 4 || clientY > tableRect.bottom + 4) return null;
-
-      // Check every interior column divider (between col i and col i+1)
-      for (let i = 0; i < row.cells.length - 1; i += 1) {
-        const edgeX = row.cells[i].getBoundingClientRect().right;
-        if (Math.abs(clientX - edgeX) <= 8) {
-          return { tableEl, tableRect, colIndex: i, edgeX };
-        }
-      }
-      return null;
-    };
-
-    const readColWidths = (tableEl: HTMLTableElement): number[] => {
-      const row = tableEl.rows[0];
-      if (!row) return [];
-      return Array.from(row.cells).map((cell) =>
-        Math.max(MIN_COL_WIDTH, Math.round(cell.getBoundingClientRect().width)),
-      );
-    };
-
-    const applyPreviewWidths = (tableEl: HTMLTableElement, widths: number[]) => {
-      let colGroup = tableEl.querySelector('colgroup');
-      if (!colGroup) {
-        colGroup = document.createElement('colgroup');
-        for (let i = 0; i < widths.length; i += 1) {
-          colGroup.appendChild(document.createElement('col'));
-        }
-        tableEl.insertBefore(colGroup, tableEl.firstChild);
-      }
-      const cols = colGroup.querySelectorAll('col');
+  // Real DOM pointer-captured drag handlers for every interior column divider
+  const applyPreviewWidths = (tableEl: HTMLTableElement, widths: number[]) => {
+    let colGroup = tableEl.querySelector(':scope > colgroup');
+    if (!colGroup) {
+      colGroup = document.createElement('colgroup');
       for (let i = 0; i < widths.length; i += 1) {
-        if (cols[i]) {
-          cols[i].style.width = `${widths[i]}px`;
-        }
+        colGroup.appendChild(document.createElement('col'));
       }
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (drag) {
-        const rawDelta = e.clientX - drag.startX;
-        const leftStart = drag.startWidths[drag.colIndex];
-        const rightStart = drag.startWidths[drag.colIndex + 1];
-        const minDelta = MIN_COL_WIDTH - leftStart;
-        const maxDelta = rightStart - MIN_COL_WIDTH;
-        const clamped = Math.max(minDelta, Math.min(maxDelta, rawDelta));
-
-        const nextWidths = [...drag.startWidths];
-        nextWidths[drag.colIndex] = Math.round(leftStart + clamped);
-        nextWidths[drag.colIndex + 1] = Math.round(rightStart - clamped);
-        drag.currentWidths = nextWidths;
-
-        applyPreviewWidths(drag.tableEl, nextWidths);
-        const edgeX = drag.tableRect.left + nextWidths.slice(0, drag.colIndex + 1).reduce((a, b) => a + b, 0);
-        setResizeHandle({
-          x: edgeX,
-          top: drag.tableRect.top,
-          height: drag.tableRect.height,
-          dragging: true,
-        });
-        return;
+      tableEl.insertBefore(colGroup, tableEl.firstChild);
+    }
+    const cols = colGroup.querySelectorAll('col');
+    const total = widths.reduce((sum, w) => sum + w, 0);
+    for (let i = 0; i < widths.length; i += 1) {
+      const col = cols[i] as HTMLElement | undefined;
+      if (col && total > 0) {
+        col.style.width = `${widths[i]}px`;
       }
+    }
+  };
 
-      const hit = findDividerHit(e.clientX, e.clientY);
-      if (hit) {
-        rootEl.style.cursor = 'col-resize';
-        const nextX = Math.round(hit.edgeX);
-        const nextTop = Math.round(hit.tableRect.top);
-        const nextHeight = Math.round(hit.tableRect.height);
-        setResizeHandle((prev) =>
-          prev &&
-          !prev.dragging &&
-          prev.x === nextX &&
-          prev.top === nextTop &&
-          prev.height === nextHeight
-            ? prev
-            : { x: nextX, top: nextTop, height: nextHeight, dragging: false },
-        );
-      } else {
-        if (rootEl.style.cursor === 'col-resize') {
-          rootEl.style.cursor = '';
-        }
-        setResizeHandle((prev) => (prev ? null : prev));
+  const startColumnDrag = (e: React.PointerEvent<HTMLDivElement>, colIndex: number) => {
+    if (!active) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const rawTableEl = editor.getElementByKey(active.tableKey);
+    const tableEl = (rawTableEl?.querySelector('table') ?? rawTableEl) as HTMLTableElement | null;
+    const firstRow = tableEl?.rows?.[0];
+    if (!tableEl || !firstRow || firstRow.cells.length < 2) return;
+
+    const startWidths = Array.from(firstRow.cells).map((cell) =>
+      Math.max(MIN_COL_WIDTH, Math.round(cell.getBoundingClientRect().width)),
+    );
+    const tableRect = tableEl.getBoundingClientRect();
+
+    dragRef.current = {
+      tableKey: active.tableKey,
+      tableEl,
+      tableRect,
+      colIndex,
+      startX: e.clientX,
+      startWidths,
+      currentWidths: [...startWidths],
+    };
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDraggingIdx(colIndex);
+    setDragGuideX(Math.round(tableRect.left + startWidths.slice(0, colIndex + 1).reduce((a, b) => a + b, 0)));
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  };
+
+  const moveColumnDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    e.preventDefault();
+
+    const rawDelta = e.clientX - drag.startX;
+    const leftStart = drag.startWidths[drag.colIndex];
+    const rightStart = drag.startWidths[drag.colIndex + 1];
+    const minDelta = MIN_COL_WIDTH - leftStart;
+    const maxDelta = rightStart - MIN_COL_WIDTH;
+    const clamped = Math.max(minDelta, Math.min(maxDelta, rawDelta));
+
+    const nextWidths = [...drag.startWidths];
+    nextWidths[drag.colIndex] = Math.round(leftStart + clamped);
+    nextWidths[drag.colIndex + 1] = Math.round(rightStart - clamped);
+    drag.currentWidths = nextWidths;
+
+    applyPreviewWidths(drag.tableEl, nextWidths);
+    const edgeX = drag.tableRect.left + nextWidths.slice(0, drag.colIndex + 1).reduce((a, b) => a + b, 0);
+    setDragGuideX(Math.round(edgeX));
+  };
+
+  const endColumnDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    const { tableKey, currentWidths } = drag;
+    dragRef.current = null;
+    setDraggingIdx(null);
+    setDragGuideX(null);
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+
+    editor.update(() => {
+      const tableNode = $getNodeByKey(tableKey);
+      if ($isTableNode(tableNode)) {
+        tableNode.setColWidths(currentWidths);
       }
-    };
+    });
+    window.setTimeout(measureActive, 30);
+  };
 
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
-      const hit = findDividerHit(e.clientX, e.clientY);
-      if (!hit) return;
-
-      e.preventDefault();
-      e.stopPropagation();
-
-      let tableKey: NodeKey | null = null;
-      editor.getEditorState().read(() => {
-        const node = $getNearestNodeFromDOMNode(hit.tableEl);
-        if ($isTableNode(node)) {
-          tableKey = node.getKey();
-        }
-      });
-      if (!tableKey) return;
-
-      const startWidths = readColWidths(hit.tableEl);
-      if (startWidths.length < 2) return;
-
-      drag = {
-        tableKey,
-        tableEl: hit.tableEl,
-        tableRect: hit.tableRect,
-        colIndex: hit.colIndex,
-        startX: e.clientX,
-        startWidths,
-        currentWidths: [...startWidths],
-      };
-
-      document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
-      setResizeHandle({
-        x: hit.edgeX,
-        top: hit.tableRect.top,
-        height: hit.tableRect.height,
-        dragging: true,
-      });
-    };
-
-    const finishDrag = () => {
-      if (!drag) return;
-      const { tableKey, currentWidths } = drag;
-      drag = null;
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      rootEl.style.cursor = '';
-      setResizeHandle(null);
-
-      editor.update(() => {
-        const tableNode = $getNodeByKey(tableKey);
-        if ($isTableNode(tableNode)) {
-          tableNode.setColWidths(currentWidths);
-        }
-      });
-      window.setTimeout(measureActive, 30);
-    };
-
-    const onDoubleClick = (e: MouseEvent) => {
-      const hit = findDividerHit(e.clientX, e.clientY);
-      if (!hit) return;
-      e.preventDefault();
-      e.stopPropagation();
-
-      editor.update(() => {
-        const node = $getNearestNodeFromDOMNode(hit.tableEl);
-        if ($isTableNode(node)) {
-          node.setColWidths(undefined);
-        }
-      });
-      const cols = hit.tableEl.querySelectorAll('col');
-      cols.forEach((col) => {
-        col.style.width = '';
-      });
-      setResizeHandle(null);
-      window.setTimeout(measureActive, 30);
-    };
-
-    window.addEventListener('pointermove', onPointerMove);
-    rootEl.addEventListener('pointerdown', onPointerDown, true);
-    rootEl.addEventListener('dblclick', onDoubleClick);
-    window.addEventListener('pointerup', finishDrag);
-    window.addEventListener('pointercancel', finishDrag);
-    return () => {
-      window.removeEventListener('pointermove', onPointerMove);
-      rootEl.removeEventListener('pointerdown', onPointerDown, true);
-      rootEl.removeEventListener('dblclick', onDoubleClick);
-      window.removeEventListener('pointerup', finishDrag);
-      window.removeEventListener('pointercancel', finishDrag);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-  }, [disabled, editor, measureActive]);
+  const resetColumnWidths = () => {
+    if (!active) return;
+    const rawTableEl = editor.getElementByKey(active.tableKey);
+    const tableEl = (rawTableEl?.querySelector('table') ?? rawTableEl) as HTMLTableElement | null;
+    tableEl?.querySelector(':scope > colgroup')?.remove();
+    editor.update(() => {
+      const tableNode = $getNodeByKey(active.tableKey);
+      if ($isTableNode(tableNode)) {
+        tableNode.setColWidths(undefined);
+      }
+    });
+    window.setTimeout(measureActive, 30);
+  };
 
   const runOnActiveCell = (fn: (cell: TableCellNode, table: TableNode) => void) => {
     if (!active) return;
@@ -525,19 +439,32 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
 
   return (
     <>
-      {resizeHandle && (
-        <div
-          className={`se-table-resize-guide ${resizeHandle.dragging ? 'dragging' : ''}`}
-          style={{
-            left: `${resizeHandle.x - 1.5}px`,
-            top: `${resizeHandle.top}px`,
-            height: `${resizeHandle.height}px`,
-          }}
-        />
-      )}
-
       {active && (
         <>
+          {/* Real interactive column resize handles (zero conflict with TableObserver) */}
+          {active.dividerXs.map((x, idx) => (
+            <div
+              key={`${active.tableKey}-div-${idx}`}
+              className={`se-table-col-handle ${draggingIdx === idx ? 'dragging' : ''}`}
+              style={{
+                left: `${(draggingIdx === idx && dragGuideX !== null ? dragGuideX : x) - 6}px`,
+                top: `${active.tableTop}px`,
+                height: `${active.tableHeight}px`,
+              }}
+              onPointerDown={(e) => startColumnDrag(e, idx)}
+              onPointerMove={moveColumnDrag}
+              onPointerUp={endColumnDrag}
+              onPointerCancel={endColumnDrag}
+              onDoubleClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                resetColumnWidths();
+              }}
+              title="Drag to resize column (double-click to reset)"
+              aria-label={`Resize column ${idx + 1}`}
+            />
+          ))}
+
           {/* Notion-style bottom edge "+ New row" bar */}
           <button
             type="button"
