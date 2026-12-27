@@ -289,7 +289,7 @@ body,
 .se-menu button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   padding: 7px 9px;
@@ -300,6 +300,12 @@ body,
   font-size: 13px;
   text-align: left;
   cursor: pointer;
+}
+
+.se-menu-block > button,
+.se-menu-lang > button,
+.se-menu-checkable > button {
+  justify-content: space-between;
 }
 
 .se-menu-item-left {
@@ -895,17 +901,10 @@ body,
 [data-sn-theme='dark'] .se-tok-function { color: #4fd1c5; }
 
 /* Notion-Style Tables */
-.LexicalTheme__tableScrollableWrapper,
-.se-table-scroll {
-  overflow-x: auto;
-  margin: 1.1em 0 2.5em;
-  padding-right: 28px;
-}
-
 .se-table {
   width: 100%;
   border-collapse: collapse;
-  margin: 0;
+  margin: 1.1em 0 36px;
   table-layout: fixed;
   font-size: 0.94em;
   border-radius: 6px;
@@ -1007,7 +1006,15 @@ body,
 
 .se-table-menu {
   min-width: 215px;
+  max-height: min(440px, calc(100vh - 24px));
+  overflow-y: auto;
   z-index: 85;
+}
+
+.se-table-menu > button {
+  justify-content: flex-start;
+  padding: 5.5px 9px;
+  font-size: 12.5px;
 }
 
 .se-table-resize-guide {

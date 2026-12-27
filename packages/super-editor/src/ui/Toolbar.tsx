@@ -603,7 +603,7 @@ export function Toolbar({
             <ChevronDown size={12} />
           </button>
           {openMenu === 'align' && (
-            <div className="se-menu" style={menuPos}>
+            <div className="se-menu se-menu-checkable" style={menuPos}>
               {(
                 [
                   { id: 'left', label: 'Left Align', icon: <AlignLeft size={15} /> },

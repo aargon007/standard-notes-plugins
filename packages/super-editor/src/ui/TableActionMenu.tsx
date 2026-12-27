@@ -377,9 +377,15 @@ export function TableActionMenu({ disabled }: { disabled: boolean }) {
 
   const openCellMenu = (btn: HTMLButtonElement) => {
     const rect = btn.getBoundingClientRect();
+    const estHeight = 410;
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const top =
+      spaceBelow >= estHeight
+        ? rect.bottom + 4
+        : Math.max(8, Math.min(rect.top - estHeight - 4, window.innerHeight - estHeight - 12));
     setMenuPos({
-      top: Math.min(rect.bottom + 4, window.innerHeight - 360),
-      left: Math.max(8, Math.min(rect.left - 180, window.innerWidth - 228)),
+      top: Math.max(8, top),
+      left: Math.max(8, Math.min(rect.left - 190, window.innerWidth - 228)),
     });
     setMenuOpen((v) => !v);
   };
