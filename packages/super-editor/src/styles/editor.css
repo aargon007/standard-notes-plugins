@@ -11,10 +11,25 @@ body,
   padding: 0;
   height: 100%;
   width: 100%;
+  overflow: hidden;
   background: var(--sn-stylekit-background-color);
   color: var(--sn-stylekit-foreground-color);
   font-family: var(--sn-stylekit-editor-font-family);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Hide visible vertical and horizontal scrollbars while keeping scrolling functional */
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .se-app {
@@ -132,7 +147,8 @@ body,
   gap: 2px;
   padding: 6px 10px;
   overflow-x: auto;
-  scrollbar-width: thin;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 
 .se-toolbar-spacer {
@@ -192,16 +208,22 @@ body,
 }
 
 .se-tb-lang-select {
+  appearance: none;
+  -webkit-appearance: none;
   height: 30px;
-  line-height: 1;
+  line-height: 28px;
   margin: 0;
   vertical-align: middle;
   border: 1px solid var(--sn-stylekit-border-color);
   border-radius: 6px;
-  padding: 0 6px;
-  background: var(--sn-stylekit-background-color);
+  padding: 0 24px 0 9px;
+  background-color: var(--sn-stylekit-background-color);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa4b2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
   color: var(--sn-stylekit-foreground-color);
   font-size: 12px;
+  cursor: pointer;
   flex-shrink: 0;
 }
 
@@ -332,6 +354,7 @@ body,
 .se-editor-scroll {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   min-height: 0;
 }
 

@@ -144,6 +144,11 @@ export function createSnBridge(): SnBridge {
     debounceMs = options?.debounceSave ?? 250;
 
     if (embedded) {
+      // Keep the plugin's own consistent stylesheet instead of letting host themes override colors/fonts.
+      const internalApi = api as unknown as { component?: { acceptsThemes?: boolean } };
+      if (internalApi.component) {
+        internalApi.component.acceptsThemes = false;
+      }
       api.initialize({ debounceSave: debounceMs });
       api.subscribe((noteText, noteMeta) => {
         // Ignore stale host echo while we have an un-flushed local edit for the same note.

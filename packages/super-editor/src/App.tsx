@@ -48,12 +48,20 @@ export function App() {
     return bridge.subscribe(setSnapshot);
   }, [bridge]);
 
-  // Only set theme attribute in standalone mode; when embedded, sn-extension-api injects SN themes.
+  // Always apply our own theme matching system color scheme so styles are identical in SN App, Web, and standalone.
   useEffect(() => {
-    if (!snapshot.isEmbedded) {
-      document.documentElement.setAttribute('data-sn-theme', theme);
-    }
-  }, [snapshot.isEmbedded, theme]);
+    document.documentElement.setAttribute('data-sn-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return;
+    const onChange = (event: MediaQueryListEvent) => {
+      setTheme(event.matches ? 'dark' : 'light');
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Global Cmd/Ctrl+F shortcut for inline Find & Replace
   useEffect(() => {
