@@ -1,6 +1,6 @@
 # Standard Notes Custom Plugins
 
-Open-source custom plugins for [Standard Notes](https://standardnotes.com/) built with the documented external component API (`sn-extension-api`), hosted directly via GitHub Pages + `ext.json`.
+Open-source custom plugins for [Standard Notes](https://standardnotes.com/) built with the documented external component API (`sn-extension-api`), hosted via GitHub Pages from [aargon007/standard-notes-plugins](https://github.com/aargon007/standard-notes-plugins).
 
 ## Included Plugins
 
@@ -48,7 +48,7 @@ When opened directly in a browser, a **Standalone Dev Host** bar appears automat
 pnpm typecheck
 pnpm test
 pnpm build
-SN_PLUGIN_BASE_URL="https://<username>.github.io/<repo>" pnpm package
+SN_PLUGIN_BASE_URL="https://aargon007.github.io/standard-notes-plugins" pnpm package
 ```
 
 Outputs are written to `release/`:
@@ -57,16 +57,20 @@ Outputs are written to `release/`:
 - `release/super-editor/ext.json`
 - `release/entries/dev.custom.super-editor.json`
 
-## Install in Standard Notes (via GitHub Pages)
+## Install in Standard Notes
 
-1. Push this repo to GitHub and enable **Settings → Pages → Source: GitHub Actions**.
-2. Wait for the **Build & Publish Standard Notes Plugins** workflow to finish.
-3. In Standard Notes (Desktop or Web), open **Preferences → General → Advanced Options → Install External Package**.
-4. Paste your published descriptor URL:
+This repository automatically builds and publishes to GitHub Pages (`https://aargon007.github.io/standard-notes-plugins/`) on every push to `main` and release tag (`v*`).
+
+1. In Standard Notes (Desktop or Web), open **Preferences → General → Advanced Options → Install External Package**.
+2. Paste the published descriptor URL:
    ```text
-   https://<username>.github.io/<repo>/super-editor/ext.json
+   https://aargon007.github.io/standard-notes-plugins/super-editor/ext.json
    ```
-5. Confirm installation and select **Super Editor** as the editor for any note.
+3. Confirm installation and select **Super Editor** as the editor for any note.
+
+Direct offline bundle (`dist.zip`) and entry JSON are published alongside it:
+- Entry JSON: `https://aargon007.github.io/standard-notes-plugins/entries/dev.custom.super-editor.json`
+- Offline ZIP: `https://aargon007.github.io/standard-notes-plugins/super-editor/dist.zip`
 
 ## Notes on Limitations
 - Custom iframe plugins cannot access Standard Notes' native encrypted FileSafe/Files uploader directly. Inline images are therefore auto-compressed and embedded as WebP/JPEG data URLs (with size warnings), and external HTTPS URLs are also supported.
